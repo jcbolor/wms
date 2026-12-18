@@ -1,7 +1,18 @@
 <script setup>
 import { reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import {
+    mdiCheckDecagramOutline,
+    mdiEmailOutline,
+    mdiEye,
+    mdiEyeOff,
+    mdiHistory,
+    mdiLockOutline,
+    mdiPackageVariantClosed,
+    mdiWarehouse,
+} from '@mdi/js';
 import { useAuthStore } from '../stores/auth';
+import { errorMessage, validationErrors } from '../lib/errors';
 
 const auth = useAuthStore();
 const route = useRoute();
@@ -11,6 +22,13 @@ const form = reactive({ email: '', password: '', remember: false });
 const errors = ref({});
 const message = ref('');
 const loading = ref(false);
+const showPassword = ref(false);
+
+const highlights = [
+    { icon: mdiPackageVariantClosed, title: 'Bin-level stock control', text: 'Every receipt, move, pick and count is recorded where it happened.' },
+    { icon: mdiCheckDecagramOutline, title: 'Approvals with separation of duties', text: 'Nobody approves their own request.' },
+    { icon: mdiHistory, title: 'A permanent audit trail', text: 'Each change and sign-in is kept and cannot be edited.' },
+];
 
 async function submit() {
     loading.value = true;
@@ -21,11 +39,8 @@ async function submit() {
         await auth.signIn(form);
         await router.replace(route.query.redirect ?? { name: 'dashboard' });
     } catch (error) {
-        if (error.response?.status === 422) {
-            errors.value = error.response.data.errors ?? {};
-        } else {
-            message.value = 'Could not sign in. Check your connection and try again.';
-        }
+        errors.value = validationErrors(error);
+        message.value = Object.keys(errors.value).length ? '' : errorMessage(error);
     } finally {
         loading.value = false;
     }
@@ -33,36 +48,76 @@ async function submit() {
 </script>
 
 <template>
-    <v-main class="d-flex align-center justify-center">
-        <v-card width="100%" max-width="400" class="ma-4 pa-2" elevation="2">
-            <v-card-title class="text-h5">WarePro</v-card-title>
-            <v-card-subtitle>Sign in to continue</v-card-subtitle>
+    <v-main class="bg-surface">
+        <v-row no-gutters class="fill-height" style="min-height: 100vh">
+            <v-col cols="12" md="6" lg="5" class="d-none d-md-flex bg-primary pa-12 flex-column">
+                <div class="d-flex align-center ga-3">
+                    <v-avatar color="white" rounded="lg" size="44">
+                        <v-icon :icon="mdiWarehouse" color="primary" />
+                    </v-avatar>
+                    <span class="text-h6 font-weight-bold">WarePro</span>
+                </div>
 
-            <v-card-text>
-                <v-alert v-if="message" type="error" variant="tonal" class="mb-4">{{ message }}</v-alert>
+                <div class="my-auto" style="max-width: 440px">
+                    <h1 class="text-h4 font-weight-bold mb-4">Warehouse control you can audit.</h1>
+                    <p class="text-body-1 mb-10" style="opacity: 0.8">
+                        For brand owners and distributors who supply their own stores.
+                    </p>
 
-                <v-form @submit.prevent="submit">
-                    <v-text-field
-                        v-model="form.email"
-                        label="Email"
-                        type="email"
-                        autocomplete="username"
-                        autofocus
-                        :error-messages="errors.email"
-                    />
-                    <v-text-field
-                        v-model="form.password"
-                        label="Password"
-                        type="password"
-                        autocomplete="current-password"
-                        :error-messages="errors.password"
-                    />
-                    <v-checkbox v-model="form.remember" label="Keep me signed in on this device" density="compact" hide-details />
-                    <v-btn type="submit" color="primary" size="large" block class="mt-4" :loading="loading">
-                        Sign in
-                    </v-btn>
-                </v-form>
-            </v-card-text>
-        </v-card>
+                    <div v-for="item in highlights" :key="item.title" class="d-flex ga-4 mb-6">
+                        <v-avatar color="white" variant="tonal" rounded="lg" size="40">
+                            <v-icon :icon="item.icon" />
+                        </v-avatar>
+                        <div>
+                            <div class="text-subtitle-1 font-weight-bold">{{ item.title }}</div>
+                            <div class="text-body-2" style="opacity: 0.75">{{ item.text }}</div>
+                        </div>
+                    </div>
+                </div>
+            </v-col>
+
+            <v-col cols="12" md="6" lg="7" class="d-flex align-center justify-center pa-6">
+                <div style="width: 100%; max-width: 400px">
+                    <div class="d-flex d-md-none align-center ga-3 mb-10">
+                        <v-avatar color="primary" rounded="lg" size="40">
+                            <v-icon :icon="mdiWarehouse" color="white" />
+                        </v-avatar>
+                        <span class="text-h6 font-weight-bold text-primary">WarePro</span>
+                    </div>
+
+                    <h2 class="text-h5 font-weight-bold text-primary">Sign in</h2>
+                    <p class="text-body-2 text-medium-emphasis mt-1 mb-8">Use the email your administrator gave you.</p>
+
+                    <v-alert v-if="message" type="error" variant="tonal" density="compact" class="mb-6">{{ message }}</v-alert>
+
+                    <v-form @submit.prevent="submit">
+                        <v-text-field
+                            v-model="form.email"
+                            label="Email"
+                            type="email"
+                            autocomplete="username"
+                            autofocus
+                            :prepend-inner-icon="mdiEmailOutline"
+                            :error-messages="errors.email"
+                            class="mb-2"
+                        />
+                        <v-text-field
+                            v-model="form.password"
+                            label="Password"
+                            :type="showPassword ? 'text' : 'password'"
+                            autocomplete="current-password"
+                            :prepend-inner-icon="mdiLockOutline"
+                            :append-inner-icon="showPassword ? mdiEyeOff : mdiEye"
+                            :error-messages="errors.password"
+                            @click:append-inner="showPassword = !showPassword"
+                        />
+                        <v-checkbox v-model="form.remember" label="Keep me signed in on this device" density="compact" hide-details />
+                        <v-btn type="submit" color="primary" size="x-large" block class="mt-6" :loading="loading">
+                            Sign in
+                        </v-btn>
+                    </v-form>
+                </div>
+            </v-col>
+        </v-row>
     </v-main>
 </template>

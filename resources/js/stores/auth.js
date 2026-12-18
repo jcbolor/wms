@@ -9,6 +9,7 @@ export const useAuthStore = defineStore('auth', {
 
     getters: {
         isSignedIn: (state) => state.user !== null,
+        can: (state) => (permission) => state.user?.permissions?.includes(permission) ?? false,
     },
 
     actions: {

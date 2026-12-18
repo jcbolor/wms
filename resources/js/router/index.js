@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
+import { useNotifyStore } from '../stores/notify';
 
 // Pages are loaded on demand, so the first load on a handheld stays small.
 const routes = [
@@ -21,6 +22,30 @@ const routes = [
                 component: () => import('../pages/DashboardPage.vue'),
                 meta: { title: 'Dashboard' },
             },
+            {
+                path: 'admin/users',
+                name: 'users',
+                component: () => import('../pages/admin/UsersPage.vue'),
+                meta: { title: 'Users', section: 'Administration', permission: 'users.view' },
+            },
+            {
+                path: 'admin/roles',
+                name: 'roles',
+                component: () => import('../pages/admin/RolesPage.vue'),
+                meta: { title: 'Roles & permissions', section: 'Administration', permission: 'roles.view' },
+            },
+            {
+                path: 'admin/approval-rules',
+                name: 'approval-rules',
+                component: () => import('../pages/admin/ApprovalRulesPage.vue'),
+                meta: { title: 'Approval rules', section: 'Administration', permission: 'approval_rules.view' },
+            },
+            {
+                path: 'admin/audit-log',
+                name: 'audit-log',
+                component: () => import('../pages/admin/AuditLogPage.vue'),
+                meta: { title: 'Audit log', section: 'Administration', permission: 'audit_log.view' },
+            },
         ],
     },
     {
@@ -33,6 +58,7 @@ const routes = [
 const router = createRouter({
     history: createWebHistory(),
     routes,
+    scrollBehavior: () => ({ top: 0 }),
 });
 
 router.beforeEach(async (to) => {
@@ -47,6 +73,12 @@ router.beforeEach(async (to) => {
     }
 
     if (to.meta.guest && auth.isSignedIn) {
+        return { name: 'dashboard' };
+    }
+
+    if (to.meta.permission && !auth.can(to.meta.permission)) {
+        useNotifyStore().error('You do not have access to that page.');
+
         return { name: 'dashboard' };
     }
 });

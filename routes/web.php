@@ -20,4 +20,4 @@ Route::get('/{file}', function (string $file) {
 })->whereIn('file', ['sw.js', 'manifest.webmanifest']);
 
 // Every other page is handled by the Vue app.
-Route::view('/{any?}', 'app')->where('any', '^(?!api/|build/|sanctum/|up$).*$');
+Route::view('/{any?}', 'app')->where('any', '^(?!api/|build/|sanctum/|horizon(/|$)|up$).*$');

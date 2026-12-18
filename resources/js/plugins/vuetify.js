@@ -1,6 +1,10 @@
 import 'vuetify/styles';
+import '../styles/app.css';
 import { createVuetify } from 'vuetify';
 import { aliases, mdi } from 'vuetify/iconsets/mdi-svg';
+
+// WarePro palette: dark blue and white.
+const navy = '#0B2A5B';
 
 export default createVuetify({
     icons: {
@@ -9,24 +13,42 @@ export default createVuetify({
         sets: { mdi },
     },
     theme: {
-        defaultTheme: 'system',
+        defaultTheme: 'warepro',
         themes: {
-            light: {
+            warepro: {
+                dark: false,
                 colors: {
-                    primary: '#1e3a5f',
-                    secondary: '#4f6d8f',
+                    primary: navy,
+                    'primary-darken-1': '#071D40',
+                    secondary: '#2F5DA8',
+                    accent: '#E8EEF8',
+                    background: '#F5F7FB',
+                    surface: '#FFFFFF',
+                    'surface-variant': '#EEF2F8',
+                    'on-surface-variant': navy,
+                    info: '#2F5DA8',
+                    success: '#1E7A4C',
+                    warning: '#A86200',
+                    error: '#C0392B',
                 },
-            },
-            dark: {
-                colors: {
-                    primary: '#8db4e2',
-                    secondary: '#a9bfd8',
+                variables: {
+                    'border-color': navy,
+                    'border-opacity': 0.12,
                 },
             },
         },
     },
     defaults: {
-        VTextField: { variant: 'outlined', density: 'comfortable' },
-        VBtn: { variant: 'flat' },
+        VBtn: { rounded: 'lg' },
+        VCard: { rounded: 'lg', flat: true, border: true },
+        VTextField: { variant: 'outlined', density: 'comfortable', color: 'primary' },
+        VTextarea: { variant: 'outlined', density: 'comfortable', color: 'primary', rows: 2, autoGrow: true },
+        VSelect: { variant: 'outlined', density: 'comfortable', color: 'primary' },
+        VAutocomplete: { variant: 'outlined', density: 'comfortable', color: 'primary' },
+        VSwitch: { color: 'primary', inset: true },
+        VCheckbox: { color: 'primary' },
+        VChip: { rounded: 'lg' },
+        VDataTableServer: { hover: true, density: 'comfortable' },
+        VDialog: { scrollable: true },
     },
 });

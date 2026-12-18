@@ -1,0 +1,23 @@
+:root {
+    --v-font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --v-font-heading: var(--v-font-body);
+}
+
+.v-btn {
+    letter-spacing: normal;
+    text-transform: none;
+}
+
+/* Navigation on the dark-blue drawer: a soft white highlight for the current page. */
+.app-nav .v-list-item--active {
+    background: rgba(255, 255, 255, 0.14);
+}
+
+.app-nav .v-list-item--active > .v-list-item__overlay {
+    opacity: 0;
+}
+
+.text-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.8125rem;
+}

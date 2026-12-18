@@ -43,6 +43,17 @@ MariaDB has no row-level security, so this scope is the only isolation layer.
 `tests/Arch/ArchitectureTest.php` fails if a model in `App\Models` skips it, and
 `tests/Feature/Tenancy/CustomerIsolationTest.php` checks it end to end.
 
+## Access and audit
+
+- Permissions are defined in `App\Enums\Permission` (a permission exists because code checks it);
+  `warepro:sync-permissions` writes new ones to the database. Roles, and which permissions each
+  role holds, are per-customer data edited on the Roles screen. Code checks permissions, never role names.
+- Approval rules (who approves each action, auto-approve limits, time limits) are per-customer data.
+  `App\Support\Approvals\ApprovalEngine` applies them, refuses an action with no active rule, and
+  enforces separation of duties.
+- `audit_logs` is append-only: the model refuses edits and a MariaDB trigger blocks `UPDATE`/`DELETE`.
+- The stock ledger design for review is in `../docs/stock-ledger-design.md`.
+
 ## PWA
 
 `vite-plugin-pwa` builds `sw.js` and `manifest.webmanifest` into `public/build/`;
@@ -56,6 +67,7 @@ New versions are offered with a "Reload" prompt rather than applied mid-task.
 composer install --no-dev --optimize-autoloader
 npm ci && npm run build
 php artisan migrate --force
+php artisan warepro:sync-permissions  # adds new permissions from the code catalog
 php artisan optimize        # caches config, routes, views and events
 php artisan horizon:terminate  # after deploy, so workers load the new code
 ```

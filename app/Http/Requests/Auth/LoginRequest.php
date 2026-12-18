@@ -35,7 +35,7 @@ class LoginRequest extends FormRequest
         $this->ensureIsNotRateLimited();
 
         $credentials = $this->only('email', 'password');
-        $active = fn ($user) => (bool) $user->customer?->is_active;
+        $active = fn ($user) => $user->is_active && $user->customer?->is_active;
 
         if (! Auth::attemptWhen($credentials, $active, $this->boolean('remember'))) {
             RateLimiter::hit($this->throttleKey());

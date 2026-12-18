@@ -1,6 +1,13 @@
 <?php
 
+use App\Enums\Permission;
+use App\Models\Customer;
+use App\Models\Permission as PermissionModel;
+use App\Models\Role;
+use App\Models\User;
+use App\Support\Tenancy\CurrentCustomer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Tests\TestCase;
 
 /*
@@ -44,7 +51,38 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+/**
+ * Run code as a customer, the way a signed-in request would.
+ *
+ * @template T
+ *
+ * @param  callable(): T  $callback
+ * @return T
+ */
+function asCustomer(Customer $customer, callable $callback): mixed
 {
-    // ..
+    return app(CurrentCustomer::class)->runAs($customer->id, $callback);
+}
+
+/**
+ * Create a user holding exactly the given permissions through one role.
+ *
+ * @param  list<Permission>  $permissions
+ */
+function userWithPermissions(array $permissions, ?Customer $customer = null): User
+{
+    Artisan::call('warepro:sync-permissions');
+
+    $customer ??= Customer::factory()->create();
+    $user = User::factory()->for($customer)->create();
+
+    asCustomer($customer, function () use ($user, $permissions): void {
+        $role = Role::factory()->create();
+        $role->permissions()->sync(
+            PermissionModel::query()->whereIn('key', array_map(fn (Permission $permission) => $permission->value, $permissions))->pluck('id'),
+        );
+        $user->roles()->attach($role);
+    });
+
+    return $user;
 }

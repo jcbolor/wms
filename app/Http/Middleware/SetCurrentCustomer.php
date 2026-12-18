@@ -18,7 +18,7 @@ class SetCurrentCustomer
     {
         $user = $request->user();
 
-        abort_unless($user?->customer?->is_active, Response::HTTP_FORBIDDEN, 'This account is not active.');
+        abort_unless($user?->is_active && $user->customer?->is_active, Response::HTTP_FORBIDDEN, 'This account is not active.');
 
         $this->currentCustomer->set($user->customer_id);
 

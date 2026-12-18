@@ -3,14 +3,14 @@
 namespace Database\Seeders;
 
 use App\Models\Customer;
+use App\Models\Role;
 use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
+use App\Support\Tenancy\CurrentCustomer;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Artisan;
 
 class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
-
     /**
      * Seed the application's database with local development data.
      *
@@ -18,14 +18,20 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $customer = Customer::factory()->create([
-            'code' => 'DEMO',
-            'name' => 'Demo Customer',
-        ]);
+        Artisan::call('warepro:sync-permissions');
 
-        User::factory()->for($customer)->create([
-            'name' => 'Demo Admin',
-            'email' => 'admin@warepro.test',
-        ]);
+        $customer = Customer::query()->firstOrCreate(
+            ['code' => 'DEMO'],
+            ['name' => 'Demo Customer'],
+        );
+
+        $this->call(DefaultRolesSeeder::class);
+
+        app(CurrentCustomer::class)->runAs($customer->id, function () use ($customer): void {
+            $admin = User::query()->where('email', 'admin@warepro.test')->first()
+                ?? User::factory()->for($customer)->create(['name' => 'Demo Admin', 'email' => 'admin@warepro.test']);
+
+            $admin->syncRoles(Role::query()->where('code', 'administrator')->pluck('id')->all());
+        });
     }
 }

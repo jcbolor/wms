@@ -2,10 +2,17 @@
 
 namespace App\Providers;
 
+use App\Models\ApprovalRule;
+use App\Models\Customer;
+use App\Models\Role;
+use App\Models\User;
 use App\Support\Tenancy\CurrentCustomer;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 
@@ -33,10 +40,27 @@ class AppServiceProvider extends ServiceProvider
 
         Vite::prefetch(concurrency: 3);
 
+        // Short, stable names in polymorphic columns (audit log, API tokens) instead of class names.
+        Relation::enforceMorphMap([
+            'customer' => Customer::class,
+            'user' => User::class,
+            'role' => Role::class,
+            'approval_rule' => ApprovalRule::class,
+        ]);
+
         // Every customer-owned table starts with this column; the foreign key also indexes it.
         Blueprint::macro('forCustomer', function () {
             /** @var Blueprint $this */
             return $this->foreignId('customer_id')->constrained()->restrictOnDelete();
         });
+
+        // Abilities are permission keys (App\Enums\Permission), granted through the user's roles.
+        Gate::before(fn (User $user, string $ability) => $user->hasPermission($ability) ? true : null);
+
+        // Users are not customer-scoped by a global scope (sign-in needs them first),
+        // so route lookups are limited to the current customer here.
+        Route::bind('user', fn (string $value) => User::query()
+            ->where('customer_id', app(CurrentCustomer::class)->id())
+            ->findOrFail($value));
     }
 }

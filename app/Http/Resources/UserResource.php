@@ -22,11 +22,14 @@ class UserResource extends JsonResource
             'id' => $this->id,
             'name' => $this->name,
             'email' => $this->email,
-            'customer' => [
-                'id' => $this->customer->id,
-                'code' => $this->customer->code,
-                'name' => $this->customer->name,
-            ],
+            'is_active' => $this->is_active,
+            'last_login_at' => $this->last_login_at?->toIso8601String(),
+            'created_at' => $this->created_at?->toIso8601String(),
+            'roles' => $this->whenLoaded('roles', fn () => $this->roles->map(fn ($role) => [
+                'id' => $role->id,
+                'code' => $role->code,
+                'name' => $role->name,
+            ])->values()),
         ];
     }
 }
