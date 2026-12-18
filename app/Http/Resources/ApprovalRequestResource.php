@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\ApprovalRequest;
+use App\Models\DeliveryShortfall;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -42,6 +43,8 @@ class ApprovalRequestResource extends JsonResource
             ])->values()),
             'approvable_type' => $this->approvable_type,
             'approvable_id' => $this->approvable_id,
+            // A shortfall is settled on its stock request's page.
+            'stock_request_id' => $this->when($this->approvable_type === 'delivery_shortfall', fn () => DeliveryShortfall::query()->whereKey($this->approvable_id)->value('stock_request_id')),
             'created_at' => $this->created_at?->toIso8601String(),
             'decided_at' => $this->decided_at?->toIso8601String(),
         ];

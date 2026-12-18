@@ -158,6 +158,7 @@ Route::middleware(['auth:sanctum', 'customer'])->group(function () {
     });
     Route::post('/packages/{package}/verify', [StockRequestController::class, 'verify'])->middleware('can:'.Permission::PackingVerify->value)->name('packages.verify');
     Route::post('/stock-requests/{stockRequest}/dispatch', [StockRequestController::class, 'dispatch'])->middleware('can:'.Permission::DispatchPerform->value)->name('stock-requests.dispatch');
+    Route::post('/stock-requests/{stockRequest}/shortfall', [StockRequestController::class, 'shortfall'])->middleware('can:'.Permission::AdjustmentsRequest->value)->name('stock-requests.shortfall');
     Route::post('/packages/{package}/receive', [StockRequestController::class, 'receive'])->middleware('can:'.Permission::DeliveriesConfirm->value)->name('packages.receive');
 
     // Returns

@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { mdiArrowLeft, mdiCancel, mdiCheckDecagramOutline, mdiPackageVariant, mdiPackageVariantClosed, mdiPrinterOutline, mdiTruckFastOutline } from '@mdi/js';
+import { mdiAlertOutline, mdiArrowLeft, mdiCancel, mdiCheckDecagramOutline, mdiPackageVariant, mdiPackageVariantClosed, mdiPrinterOutline, mdiTruckFastOutline } from '@mdi/js';
 import PageHeader from '../../components/PageHeader.vue';
 import ApprovalCard from '../../components/ApprovalCard.vue';
 import FormDialog from '../../components/FormDialog.vue';
@@ -12,7 +12,7 @@ import { useNotifyStore } from '../../stores/notify';
 import { confirm } from '../../composables/useConfirm';
 import { errorMessage } from '../../lib/errors';
 import { formatDate, formatDateTime, formatDecimal, newKey } from '../../lib/format';
-import { stockRequestStatusColor } from '../../lib/statuses';
+import { requestStatusColor, stockRequestStatusColor } from '../../lib/statuses';
 import SuggestField from '../../components/SuggestField.vue';
 import { barcodeSvg, escapeHtml, printDocument, printLabels } from '../../lib/labels';
 
@@ -171,6 +171,26 @@ function startReceive(pkg) {
 async function confirmReceive() {
     if (await call('post', `/api/packages/${receiving.value.id}/receive`, { received, note: receiveNote.value || null }, `${receiving.value.package_no} confirmed.`)) {
         receiveOpen.value = false;
+    }
+}
+
+// Shortfall: what the store reported missing, written off (and optionally sent again) once approved
+const openShortfall = computed(() => (request.value?.packages ?? []).flatMap((pkg) => pkg.items
+    .filter((item) => item.received_quantity !== null && Number(item.received_quantity) < Number(item.quantity) && !item.shortfall_id)
+    .map((item) => ({ pkg, item, missing: Number(item.quantity) - Number(item.received_quantity) }))));
+const shortfallOpen = ref(false);
+const shortfallResend = ref(true);
+const shortfallNote = ref('');
+
+function startShortfall() {
+    shortfallResend.value = true;
+    shortfallNote.value = '';
+    shortfallOpen.value = true;
+}
+
+async function confirmShortfall() {
+    if (await call('post', `/api/stock-requests/${request.value.id}/shortfall`, { resend: shortfallResend.value, note: shortfallNote.value || null }, 'Sent for approval.')) {
+        shortfallOpen.value = false;
     }
 }
 
@@ -383,6 +403,34 @@ watch(() => route.params.id, (id) => id && load());
                     </v-list>
                 </v-card>
 
+                <v-card v-if="openShortfall.length || request.shortfalls?.length" class="mb-4">
+                    <v-card-item>
+                        <v-card-title class="text-title-medium font-weight-bold text-primary">Not received</v-card-title>
+                        <v-card-subtitle>What the store counted short, and what was done about it.</v-card-subtitle>
+                        <template #append>
+                            <v-btn v-if="openShortfall.length && auth.can('adjustments.request')" color="primary" :prepend-icon="mdiAlertOutline" @click="startShortfall">Settle</v-btn>
+                        </template>
+                    </v-card-item>
+                    <v-list density="comfortable" class="py-0">
+                        <v-list-item v-for="row in openShortfall" :key="row.item.id">
+                            <v-list-item-title><span class="text-mono">{{ row.item.sku.code }}</span> × {{ formatDecimal(row.missing) }} missing</v-list-item-title>
+                            <v-list-item-subtitle>{{ row.pkg.package_no }}<template v-if="row.pkg.receive_note"> · “{{ row.pkg.receive_note }}”</template></v-list-item-subtitle>
+                            <template #append><v-chip size="small" variant="tonal" color="warning">Not settled</v-chip></template>
+                        </v-list-item>
+                        <v-list-item v-for="shortfall in request.shortfalls" :key="`s${shortfall.id}`">
+                            <v-list-item-title>
+                                Write off{{ shortfall.resend ? ' and send again' : '' }}:
+                                <template v-for="(item, index) in shortfall.items" :key="index">{{ index ? ', ' : '' }}<span class="text-mono">{{ item.sku.code }}</span> × {{ formatDecimal(item.missing) }}</template>
+                            </v-list-item-title>
+                            <v-list-item-subtitle>
+                                Asked by {{ shortfall.requested_by?.name }} {{ formatDateTime(shortfall.created_at) }}<template v-if="shortfall.note"> · “{{ shortfall.note }}”</template>
+                                <template v-if="shortfall.resend_request"> · sent again as <router-link :to="{ name: 'stock-request', params: { id: shortfall.resend_request.id } }" class="font-weight-bold">{{ shortfall.resend_request.request_no }}</router-link></template>
+                            </v-list-item-subtitle>
+                            <template #append><v-chip size="small" variant="tonal" :color="requestStatusColor[shortfall.status]">{{ shortfall.status_label }}</v-chip></template>
+                        </v-list-item>
+                    </v-list>
+                </v-card>
+
                 <v-card v-if="request.status === 'packed' && auth.can('dispatch.perform')" class="mb-4">
                     <v-card-item><v-card-title class="text-title-medium font-weight-bold text-primary">Dispatch</v-card-title></v-card-item>
                     <v-card-text>
@@ -437,6 +485,15 @@ watch(() => route.params.id, (id) => id && load());
                 <v-col cols="8"><span class="text-mono">{{ line.sku.code }}</span></v-col>
                 <v-col cols="4"><v-text-field v-model="verifyCounts[line.sku.id]" type="number" min="0" density="compact" hide-details placeholder="0" /></v-col>
             </v-row>
+        </FormDialog>
+
+        <FormDialog v-model="shortfallOpen" title="Settle what was not received" subtitle="The missing units are written off as lost once the inventory adjustment approver agrees." :saving="saving" submit-text="Send for approval" @submit="confirmShortfall">
+            <div v-for="row in openShortfall" :key="row.item.id" class="text-body-medium mb-1"><span class="text-mono">{{ row.item.sku.code }}</span> × {{ formatDecimal(row.missing) }} from {{ row.pkg.package_no }}</div>
+            <v-radio-group v-model="shortfallResend" class="mt-3" hide-details>
+                <v-radio :value="true" label="Write off and send the missing items again" />
+                <v-radio :value="false" label="Write off only" />
+            </v-radio-group>
+            <v-text-field v-model="shortfallNote" label="Note (optional)" class="mt-3" />
         </FormDialog>
 
         <FormDialog v-model="receiveOpen" :title="`Confirm ${receiving?.package_no ?? ''}`" subtitle="Enter what actually arrived. Note any damage or difference." :saving="saving" submit-text="Confirm receipt" @submit="confirmReceive">

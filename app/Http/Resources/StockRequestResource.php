@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Enums\ReservationStatus;
+use App\Models\DeliveryShortfall;
 use App\Models\StockRequest;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -76,7 +77,24 @@ class StockRequestResource extends JsonResource
                     'sku' => ['id' => $item->sku->id, 'code' => $item->sku->code],
                     'quantity' => $item->quantity,
                     'received_quantity' => $item->received_quantity,
+                    'shortfall_id' => $item->delivery_shortfall_id,
                 ])->values(),
+            ])->values()),
+            'shortfalls' => $this->whenLoaded('shortfalls', fn () => $this->shortfalls->map(fn (DeliveryShortfall $shortfall) => [
+                'id' => $shortfall->id,
+                'status' => $shortfall->status->value,
+                'status_label' => $shortfall->status->label(),
+                'resend' => $shortfall->resend,
+                'note' => $shortfall->note,
+                'requested_by' => $shortfall->requester?->only(['id', 'name']),
+                'created_at' => $shortfall->created_at?->toIso8601String(),
+                'posted_at' => $shortfall->posted_at?->toIso8601String(),
+                'resend_request' => $shortfall->resendRequest?->only(['id', 'request_no']),
+                'items' => $shortfall->items->map(fn ($item) => [
+                    'sku' => ['id' => $item->sku->id, 'code' => $item->sku->code],
+                    'missing' => DeliveryShortfall::missingOf($item),
+                ])->values(),
+                'approval' => $shortfall->approvalRequest ? new ApprovalRequestResource($shortfall->approvalRequest) : null,
             ])->values()),
             'dispatch' => $this->whenLoaded('dispatch', fn () => $this->dispatch ? [
                 'dispatch_no' => $this->dispatch->dispatch_no,

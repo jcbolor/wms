@@ -211,6 +211,7 @@ it('sends no approval emails when the company turned them off', function () {
 it('emails the escalation role once when a step runs past its time limit', function () {
     Notification::fake();
     submitProbe('8');
+    submitProbe('9');
 
     $this->artisan('warepro:notify-overdue-approvals')->assertSuccessful();
     Notification::assertNotSentTo($this->manager, ApprovalWaiting::class);
@@ -219,6 +220,6 @@ it('emails the escalation role once when a step runs past its time limit', funct
     $this->artisan('warepro:notify-overdue-approvals')->assertSuccessful();
     $this->artisan('warepro:notify-overdue-approvals')->assertSuccessful();
 
-    Notification::assertSentToTimes($this->manager, ApprovalWaiting::class, 1);
+    Notification::assertSentToTimes($this->manager, ApprovalWaiting::class, 2);
     Notification::assertSentTo($this->manager, ApprovalWaiting::class, fn ($mail) => $mail->overdue);
 });

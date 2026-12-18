@@ -7,5 +7,6 @@ export function approvableRoute(approval) {
         transfer_request: { name: 'transfers' },
         inventory_adjustment: { name: 'adjustments' },
         stock_return: { name: 'returns' },
+        delivery_shortfall: approval.stock_request_id ? { name: 'stock-request', params: { id: approval.stock_request_id } } : { name: 'stock-requests' },
     }[approval.approvable_type] ?? null;
 }

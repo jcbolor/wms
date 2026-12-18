@@ -72,6 +72,16 @@ class StockRequest extends Model implements Approvable
     }
 
     /**
+     * What was done about stock the store did not receive.
+     *
+     * @return HasMany<DeliveryShortfall, $this>
+     */
+    public function shortfalls(): HasMany
+    {
+        return $this->hasMany(DeliveryShortfall::class)->orderBy('id');
+    }
+
+    /**
      * @return HasMany<Package, $this>
      */
     public function packages(): HasMany

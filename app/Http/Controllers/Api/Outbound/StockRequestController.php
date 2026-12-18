@@ -160,6 +160,24 @@ class StockRequestController extends Controller
         return new StockRequestResource($this->loaded($package->stockRequest));
     }
 
+    /**
+     * Ask to write off what the store did not receive, and optionally send it again.
+     */
+    public function shortfall(Request $request, StockRequest $stockRequest, ApprovalWorkflow $workflow): StockRequestResource
+    {
+        $data = $request->validate([
+            'resend' => ['required', 'boolean'],
+            'note' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        DB::transaction(function () use ($stockRequest, $request, $data, $workflow): void {
+            $shortfall = $this->outbound->raiseShortfall($stockRequest, $request->user(), $data['resend'], $data['note'] ?? null);
+            $workflow->submit($shortfall, $request->user());
+        });
+
+        return new StockRequestResource($this->loaded($stockRequest));
+    }
+
     public function cancel(StockRequest $stockRequest): Response
     {
         $this->outbound->cancel($stockRequest);
@@ -181,7 +199,8 @@ class StockRequestController extends Controller
             'store', 'warehouse', 'requester', 'backorderOf', 'backorders',
             'lines.sku.product', 'lines.sku.baseUnit', 'lines.reservations.location', 'lines.reservations.lot',
             'packages.items.sku', 'packages.packer', 'packages.verifier', 'packages.receiver',
-            'dispatch.dispatcher',
+            'dispatch.dispatcher', 'shortfalls.items.sku', 'shortfalls.requester', 'shortfalls.resendRequest',
+            'shortfalls.approvalRequest.decisions.user', 'shortfalls.approvalRequest.requester',
             'approvalRequest.decisions.user', 'approvalRequest.requester',
         ]);
     }

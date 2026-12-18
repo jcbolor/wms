@@ -5,14 +5,17 @@ namespace App\Support\Outbound;
 use App\Enums\ApprovalStatus;
 use App\Enums\LocationKind;
 use App\Enums\PackageStatus;
+use App\Enums\RequestStatus;
 use App\Enums\ReservationStatus;
 use App\Enums\StockRequestStatus;
 use App\Enums\StockStatus;
 use App\Enums\StockTransactionType;
 use App\Models\Customer;
+use App\Models\DeliveryShortfall;
 use App\Models\Dispatch;
 use App\Models\DocumentSequence;
 use App\Models\Package;
+use App\Models\PackageItem;
 use App\Models\StockBalance;
 use App\Models\StockRequest;
 use App\Models\StockRequestLine;
@@ -23,6 +26,7 @@ use App\Support\Stock\AvailableStock;
 use App\Support\Stock\LedgerLine;
 use App\Support\Stock\Qty;
 use App\Support\Stock\StockPoster;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -404,10 +408,19 @@ class OutboundService
             ->filter(fn (array $line) => bccomp($line['quantity'], '0', 4) > 0)
             ->values();
 
-        if ($missing->isEmpty()) {
-            return;
+        if ($missing->isNotEmpty()) {
+            $this->openBackorder($request, $missing, "Backorder of {$request->request_no}");
         }
+    }
 
+    /**
+     * A follow-up request for stock the original one still owes. It was approved on the
+     * original, so it goes straight to allocation (or waits for stock).
+     *
+     * @param  Collection<int, array{sku_id: int, quantity: numeric-string}>  $lines
+     */
+    private function openBackorder(StockRequest $request, Collection $lines, string $notes): StockRequest
+    {
         $backorder = StockRequest::create([
             'warehouse_id' => $request->warehouse_id,
             'store_id' => $request->store_id,
@@ -416,11 +429,96 @@ class OutboundService
             'status' => StockRequestStatus::Backordered,
             'requested_by' => $request->requested_by,
             'needed_by' => $request->needed_by,
-            'notes' => "Backorder of {$request->request_no}",
+            'notes' => $notes,
         ]);
-        $backorder->lines()->createMany($missing->all());
+        $backorder->lines()->createMany($lines->all());
 
         $this->allocate($backorder);
+
+        return $backorder;
+    }
+
+    /**
+     * Ask to settle every short line the store reported on this request that is not settled yet.
+     * The caller submits the result for approval.
+     *
+     * @throws ValidationException
+     */
+    public function raiseShortfall(StockRequest $request, User $user, bool $resend, ?string $note): DeliveryShortfall
+    {
+        $items = PackageItem::query()
+            ->whereIn('package_id', $request->packages()->select('id'))
+            ->whereNotNull('received_quantity')
+            ->whereColumn('received_quantity', '<', 'quantity')
+            ->whereNull('delivery_shortfall_id')
+            ->lockForUpdate()
+            ->get();
+
+        if ($items->isEmpty()) {
+            throw ValidationException::withMessages(['shortfall' => 'Nothing on this request is waiting to be settled.']);
+        }
+
+        $shortfall = DeliveryShortfall::create([
+            'stock_request_id' => $request->id,
+            'resend' => $resend,
+            'note' => $note,
+            'status' => RequestStatus::PendingApproval,
+            'requested_by' => $user->id,
+        ]);
+        PackageItem::query()->whereKey($items->modelKeys())->update(['delivery_shortfall_id' => $shortfall->id]);
+
+        return $shortfall->load('items');
+    }
+
+    /**
+     * Once approved: post the missing units as lost (from "dispatched" to adjustments), and
+     * send them again when asked.
+     */
+    public function settleShortfall(DeliveryShortfall $shortfall): void
+    {
+        $shortfall->loadMissing(['items', 'stockRequest.warehouse', 'stockRequest.lines']);
+        $request = $shortfall->stockRequest;
+        $dispatched = $request->warehouse->locationOfKind(LocationKind::Dispatched);
+        $adjustments = $request->warehouse->locationOfKind(LocationKind::Adjustment);
+
+        $missingBySku = $shortfall->items
+            ->groupBy('sku_id')
+            ->map(fn ($items) => $items->reduce(fn (string $sum, PackageItem $item) => bcadd($sum, DeliveryShortfall::missingOf($item), 4), '0'));
+
+        // Packages do not record lots, so the lost units are taken from the lots that were
+        // picked for the request, in pick order.
+        $pickedLots = StockReservation::query()
+            ->where('reservable_type', (new StockRequestLine)->getMorphClass())
+            ->whereIn('reservable_id', $request->lines->modelKeys())
+            ->where('status', ReservationStatus::Consumed)
+            ->orderBy('id')
+            ->get()
+            ->groupBy('sku_id');
+
+        $lines = [];
+        foreach ($missingBySku as $skuId => $missing) {
+            foreach ($pickedLots->get($skuId, collect())->groupBy(fn ($pick) => $pick->lot_id ?? 0) as $picks) {
+                $picked = $picks->reduce(fn (string $sum, $pick) => bcadd($sum, Qty::of($pick->quantity), 4), '0');
+                $take = bccomp($missing, $picked, 4) < 0 ? $missing : $picked;
+                if (bccomp($take, '0', 4) <= 0) {
+                    continue;
+                }
+                $lost = new LedgerLine($adjustments, $skuId, $take, StockStatus::Available, $picks->first()->lot_id);
+                $lines[] = $lost;
+                $lines[] = $lost->opposite($dispatched);
+                $missing = bcsub($missing, $take, 4);
+            }
+        }
+
+        if ($lines !== []) {
+            $this->poster->post(StockTransactionType::Adjustment, $request->warehouse, $lines, "shortfall-{$shortfall->id}", $shortfall, "Not received by {$request->request_no}'s store");
+        }
+
+        $resend = $shortfall->resend
+            ? $this->openBackorder($request, $missingBySku->map(fn (string $quantity, int $skuId) => ['sku_id' => $skuId, 'quantity' => $quantity])->values(), "Sent again: not received on {$request->request_no}")
+            : null;
+
+        $shortfall->forceFill(['status' => RequestStatus::Completed, 'posted_at' => now(), 'resend_request_id' => $resend?->id])->save();
     }
 
     private function markPackedIfDone(StockRequest $request): void

@@ -88,8 +88,18 @@ class ApprovalNotifier
             $request->status === ApprovalStatus::Approved,
             $lastDecision?->user?->name,
             $lastDecision?->comment,
-            str_replace('{id}', (string) $request->approvable_id, self::PATHS[$request->approvable_type] ?? '/approvals'),
+            $this->pathTo($request),
         ));
+    }
+
+    private function pathTo(ApprovalRequest $request): string
+    {
+        // A shortfall is settled on its stock request's page.
+        if ($request->approvable_type === 'delivery_shortfall') {
+            return "/outbound/requests/{$request->loadMissing('approvable')->approvable->stock_request_id}";
+        }
+
+        return str_replace('{id}', (string) $request->approvable_id, self::PATHS[$request->approvable_type] ?? '/approvals');
     }
 
     private function notifyRole(ApprovalRequest $request, int $roleId, bool $overdue): void
@@ -105,7 +115,7 @@ class ApprovalNotifier
         Notification::send($recipients, new ApprovalWaiting(
             $request->action->label(),
             $request->summary,
-            $request->requester?->name ?? 'someone',
+            $request->loadMissing('requester')->requester?->name ?? 'someone',
             ($stepCount > 1 ? "step {$step['sequence']} of {$stepCount}, " : '').($step['role_name'] ?? 'approval'),
             $overdue,
         ));

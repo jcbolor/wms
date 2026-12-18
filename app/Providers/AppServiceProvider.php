@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\ApprovalRule;
 use App\Models\Customer;
 use App\Models\CycleCount;
+use App\Models\DeliveryShortfall;
 use App\Models\InventoryAdjustment;
 use App\Models\Product;
 use App\Models\Receipt;
@@ -77,6 +78,7 @@ class AppServiceProvider extends ServiceProvider
             'stock_request' => StockRequest::class,
             'stock_request_line' => StockRequestLine::class,
             'stock_return' => StockReturn::class,
+            'delivery_shortfall' => DeliveryShortfall::class,
         ]);
 
         // Every customer-owned table starts with this column; the foreign key also indexes it.
