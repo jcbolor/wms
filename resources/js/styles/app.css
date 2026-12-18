@@ -14,6 +14,12 @@
     opacity: 0.88;
 }
 
+/* Menu names a little larger than Vuetify's compact navigation text. */
+.app-nav .v-list-item-title {
+    font-size: 0.9375rem;
+    line-height: 1.4;
+}
+
 /* Section labels sit close to their items. */
 .app-nav .app-nav-subheader {
     min-height: 32px;
