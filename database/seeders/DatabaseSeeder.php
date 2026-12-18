@@ -12,16 +12,16 @@ use Illuminate\Support\Facades\Artisan;
 class DatabaseSeeder extends Seeder
 {
     /**
-     * The public test password of every test user. Only ever seeded on a developer's machine.
+     * The password every team account gets on a developer's machine.
      */
-    private const TEST_PASSWORD = 'password';
+    private const LOCAL_PASSWORD = 'password';
 
     /**
-     * One test user per default role, so every screen and approval can be tried.
+     * One account per default role, so every screen and approval can be used.
      *
      * @var list<array{string, string, string}> name, email, role code
      */
-    private const TEST_USERS = [
+    private const TEAM = [
         ['Demo Admin', 'admin@warepro.com', 'administrator'],
         ['Mia Manager', 'manager@warepro.com', 'warehouse_manager'],
         ['Leo Leader', 'leader@warepro.com', 'team_leader'],
@@ -30,41 +30,57 @@ class DatabaseSeeder extends Seeder
     ];
 
     /**
-     * Seed the permission catalog and default roles. On a developer's machine, also a demo
-     * company, one test user per role (all with TEST_PASSWORD) and sample data.
+     * Seed the permission catalog, the company with its default roles, and one account per role.
+     * A developer's machine also gets sample warehouses, stores and SKUs.
      *
-     * Servers install without development packages, so they get no demo user: the first
-     * administrator is created with `php artisan warepro:create-admin`.
+     * On a server the accounts' password comes from WAREPRO_SEED_PASSWORD in .env, never from
+     * this public code; without it the accounts are skipped. Existing accounts keep their password.
      */
     public function run(): void
     {
         Artisan::call('warepro:sync-permissions');
 
-        if (! app()->isLocal()) {
-            $this->call(DefaultRolesSeeder::class);
-            $this->command?->info('Create the first administrator with: php artisan warepro:create-admin');
+        $customer = Customer::query()->firstOrCreate(
+            ['code' => config('warepro.seed.company_code')],
+            ['name' => config('warepro.seed.company_name')],
+        );
+
+        $this->call(DefaultRolesSeeder::class);
+        $this->seedTeam($customer, app()->isLocal() ? self::LOCAL_PASSWORD : config('warepro.seed.password'));
+
+        if (app()->isLocal()) {
+            $this->callWith(SampleDataSeeder::class, ['customer' => $customer]);
+        }
+    }
+
+    private function seedTeam(Customer $customer, ?string $password): void
+    {
+        if (blank($password) || strlen($password) < 8) {
+            $this->command?->warn('Team accounts skipped: set WAREPRO_SEED_PASSWORD (at least 8 characters) in .env, then run php artisan config:clear and db:seed again.');
 
             return;
         }
 
-        $customer = Customer::query()->firstOrCreate(
-            ['code' => '88PB'],
-            ['name' => '88 Prestige Brands'],
-        );
-
-        $this->call(DefaultRolesSeeder::class);
-
-        app(CurrentCustomer::class)->runAs($customer->id, function () use ($customer): void {
-            foreach (self::TEST_USERS as [$name, $email, $roleCode]) {
+        app(CurrentCustomer::class)->runAs($customer->id, function () use ($customer, $password): void {
+            foreach (self::TEAM as [$name, $email, $roleCode]) {
                 $user = User::query()->where('email', $email)->first() ?? new User;
+
+                if ($user->exists && $user->customer_id !== $customer->id) {
+                    $this->command?->warn("{$email} skipped: it belongs to another company.");
+
+                    continue;
+                }
                 if (! $user->exists) {
-                    $user->forceFill(['customer_id' => $customer->id, 'name' => $name, 'email' => $email, 'password' => self::TEST_PASSWORD]);
+                    $user->forceFill(['customer_id' => $customer->id, 'name' => $name, 'email' => $email, 'password' => $password]);
                 }
                 $user->forceFill(['is_active' => true])->save();
-                $user->syncRoles(Role::query()->where('code', $roleCode)->pluck('id')->all());
+                $user->syncRoles(array_values(array_unique([
+                    ...$user->roles()->pluck('roles.id')->all(),
+                    ...Role::query()->where('code', $roleCode)->pluck('id')->all(),
+                ])));
+
+                $this->command?->line("  {$email} ".($user->wasRecentlyCreated ? 'created' : 'already there, password unchanged'));
             }
         });
-
-        $this->callWith(SampleDataSeeder::class, ['customer' => $customer]);
     }
 }

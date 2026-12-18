@@ -30,6 +30,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Team accounts created by `php artisan db:seed`
+    |--------------------------------------------------------------------------
+    |
+    | The company the seeded accounts belong to, and their starting password.
+    | On a developer's machine the password is always "password". On a server it
+    | must be set here (WAREPRO_SEED_PASSWORD), so it never sits in the public code.
+    |
+    */
+
+    'seed' => [
+        'company_code' => env('WAREPRO_SEED_COMPANY_CODE', '88PB'),
+        'company_name' => env('WAREPRO_SEED_COMPANY_NAME', '88 Prestige Brands'),
+        'password' => env('WAREPRO_SEED_PASSWORD'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Default document number prefixes
     |--------------------------------------------------------------------------
     |

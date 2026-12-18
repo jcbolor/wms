@@ -2,8 +2,15 @@
 
 use App\Models\Customer;
 use App\Models\User;
+use App\Models\Warehouse;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Support\Facades\Hash;
+
+/** Production asks "Are you sure?" before seeding; --force answers it, as on the server. */
+function seedOnServer(): void
+{
+    test()->artisan('db:seed', ['--class' => DatabaseSeeder::class, '--force' => true])->assertSuccessful();
+}
 
 it('seeds one test user per role on a developer machine', function () {
     app()->detectEnvironment(fn () => 'local');
@@ -21,10 +28,35 @@ it('seeds one test user per role on a developer machine', function () {
     ])->and($users->every(fn (User $user) => $user->is_active && Hash::check('password', $user->password)))->toBeTrue();
 });
 
-it('seeds no users on a server', function () {
+it('skips the team accounts on a server until a password is set in .env', function () {
     app()->detectEnvironment(fn () => 'production');
+    config(['warepro.seed.password' => null]);
 
-    $this->seed(DatabaseSeeder::class);
+    seedOnServer();
 
-    expect(User::query()->count())->toBe(0);
+    expect(User::query()->count())->toBe(0)
+        ->and(Customer::query()->where('code', '88PB')->exists())->toBeTrue();
+});
+
+it('creates the team accounts on a server with the password from .env, and no sample data', function () {
+    app()->detectEnvironment(fn () => 'production');
+    config(['warepro.seed.password' => 'server-only-secret']);
+
+    seedOnServer();
+
+    $customer = Customer::query()->where('code', '88PB')->sole();
+    expect(User::query()->count())->toBe(5)
+        ->and(User::query()->get()->every(fn (User $user) => Hash::check('server-only-secret', $user->password)))->toBeTrue()
+        ->and(asCustomer($customer, fn () => Warehouse::query()->count()))->toBe(0);
+});
+
+it('leaves alone an account that belongs to another company', function () {
+    app()->detectEnvironment(fn () => 'production');
+    config(['warepro.seed.password' => 'server-only-secret']);
+    $other = User::factory()->create(['email' => 'manager@warepro.com']);
+
+    seedOnServer();
+
+    expect($other->fresh()->customer_id)->toBe($other->customer_id)
+        ->and(Hash::check('server-only-secret', $other->fresh()->password))->toBeFalse();
 });
