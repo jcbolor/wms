@@ -14,6 +14,12 @@
     opacity: 0.88;
 }
 
+/* Section labels sit close to their items. */
+.app-nav .app-nav-subheader {
+    min-height: 32px;
+    padding-top: 8px;
+}
+
 .app-nav .v-list-item:hover {
     opacity: 1;
 }

@@ -46,21 +46,21 @@ async function signOut() {
 
 <template>
     <v-navigation-drawer v-model="drawer" :rail="rail && mdAndUp" mobile-breakpoint="md" color="brand" width="272" border="0" class="app-drawer">
-        <div class="d-flex align-center ga-3 px-5 pt-6 pb-5">
-            <v-avatar color="highlight" rounded="lg" size="40">
+        <div class="d-flex align-center ga-3 px-4 pt-4 pb-3">
+            <v-avatar color="highlight" rounded="lg" size="36">
                 <v-icon :icon="mdiWarehouse" color="on-highlight" />
             </v-avatar>
             <span v-if="!rail || !mdAndUp" class="text-title-large font-weight-bold">WarePro</span>
         </div>
 
-        <div v-if="!rail || !mdAndUp" class="mx-4 mb-3 px-4 py-3 rounded-xl" style="background: rgba(255, 255, 255, 0.07)">
-            <div class="text-label-small text-uppercase" style="opacity: 0.6; letter-spacing: 0.08em">Company</div>
+        <div v-if="!rail || !mdAndUp" class="mx-3 px-4 py-2 rounded-lg" style="background: rgba(255, 255, 255, 0.07)">
+            <div class="text-label-small text-uppercase" style="opacity: 0.6; letter-spacing: 0.08em; line-height: 1.2">Company</div>
             <div class="text-body-medium font-weight-medium text-truncate">{{ auth.user?.customer.name }}</div>
         </div>
 
-        <v-list nav class="app-nav px-3" density="comfortable">
+        <v-list nav class="app-nav px-3 pt-1" density="comfortable">
             <template v-for="section in sections" :key="section.title">
-                <v-list-subheader v-if="!rail || !mdAndUp" class="text-label-small text-uppercase font-weight-bold mt-1" style="color: rgba(255, 255, 255, 0.5)">
+                <v-list-subheader v-if="!rail || !mdAndUp" class="app-nav-subheader text-label-small text-uppercase font-weight-bold" style="color: rgba(255, 255, 255, 0.5)">
                     {{ section.title }}
                 </v-list-subheader>
                 <v-list-item v-for="item in section.items" :key="item.title" :to="item.to" :active="isCurrent(item)" :prepend-icon="item.icon" :title="item.title" rounded="pill">
