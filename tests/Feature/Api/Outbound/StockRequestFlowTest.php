@@ -123,3 +123,25 @@ it('releases allocations when a request is cancelled', function () {
     $again = raiseRequest('4');
     expect($again['lines'][0]['picks'][0]['location']['code'])->toBe('A-01-01');
 });
+
+it('reports a delivery shortfall as a discrepancy', function () {
+    $request = raiseRequest('4');
+    $pick = $request['lines'][0]['picks'][0];
+    $this->actingAs($this->picker)->postJson("/api/stock-requests/{$request['id']}/pick", [
+        'pick_id' => $pick['id'], 'scanned_location_id' => $pick['location']['id'], 'scanned_sku_id' => $this->sku->id,
+        'quantity' => '4', 'idempotency_key' => 'pick-short',
+    ])->assertOk();
+    $package = $this->actingAs($this->picker)->postJson("/api/stock-requests/{$request['id']}/packages", ['items' => [['sku_id' => $this->sku->id, 'quantity' => 4]]])
+        ->assertOk()->json('data.packages.0');
+    $this->actingAs($this->checker)->postJson("/api/packages/{$package['id']}/verify", ['counts' => [$this->sku->id => 4]])->assertOk();
+    $this->actingAs($this->picker)->postJson("/api/stock-requests/{$request['id']}/dispatch", ['driver_name' => 'Juan Driver', 'vehicle_plate' => 'ABC 1234'])->assertOk();
+
+    $this->actingAs($this->requestor)->postJson("/api/packages/{$package['id']}/receive", ['received' => [$package['items'][0]['id'] => 3], 'note' => 'One missing'])
+        ->assertOk();
+
+    $viewer = userWithPermissions([Permission::ReportsView], $this->customer);
+    $this->actingAs($viewer)->getJson('/api/reports/discrepancies')
+        ->assertOk()
+        ->assertJsonPath('data.0.kind', 'Delivery')
+        ->assertJsonPath('data.0.difference', '-1');
+});

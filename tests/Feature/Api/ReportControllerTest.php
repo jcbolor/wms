@@ -41,3 +41,7 @@ it('exports to Excel with the export permission', function () {
 
     $this->actingAs($exporter)->get('/api/reports/stock-on-hand?export=1')->assertOk()->assertDownload();
 });
+
+it('lists discrepancies', function () {
+    $this->actingAs($this->viewer)->getJson('/api/reports/discrepancies')->assertOk()->assertJsonCount(0, 'data');
+});

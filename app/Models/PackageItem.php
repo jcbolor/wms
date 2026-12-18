@@ -26,6 +26,14 @@ class PackageItem extends Model
     }
 
     /**
+     * @return BelongsTo<Package, $this>
+     */
+    public function package(): BelongsTo
+    {
+        return $this->belongsTo(Package::class);
+    }
+
+    /**
      * @return BelongsTo<Sku, $this>
      */
     public function sku(): BelongsTo
