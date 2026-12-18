@@ -79,7 +79,7 @@ watch([search, status], () => {
             <div class="d-flex flex-wrap align-center ga-3 pa-4">
                 <v-text-field v-model="search" :prepend-inner-icon="mdiMagnify" placeholder="Receipt, reference or supplier" density="compact" hide-details clearable style="min-width: 240px; max-width: 340px" />
                 <v-chip-group v-model="status" selected-class="bg-primary text-white" mandatory>
-                    <v-chip v-for="item in statuses" :key="item.title" :value="item.value" variant="outlined" size="small">{{ item.title }}</v-chip>
+                    <v-chip v-for="item in statuses" :key="item.title" :value="item.value" variant="outlined">{{ item.title }}</v-chip>
                 </v-chip-group>
             </div>
             <v-divider />

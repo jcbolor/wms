@@ -104,7 +104,7 @@ async function plan() {
         <v-card>
             <div class="pa-4">
                 <v-chip-group v-model="status" selected-class="bg-primary text-white" mandatory>
-                    <v-chip v-for="item in statuses" :key="item.title" :value="item.value" variant="outlined" size="small">{{ item.title }}</v-chip>
+                    <v-chip v-for="item in statuses" :key="item.title" :value="item.value" variant="outlined">{{ item.title }}</v-chip>
                 </v-chip-group>
             </div>
             <v-divider />
