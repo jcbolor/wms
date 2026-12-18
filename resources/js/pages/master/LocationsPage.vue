@@ -122,7 +122,7 @@ onMounted(() => loadWarehouses(route.query.warehouse ? Number(route.query.wareho
             </template>
         </PageHeader>
 
-        <v-empty-state v-if="!warehouses.length" :icon="mdiWarehouse" title="No warehouses yet" text="Add your first warehouse to start adding bins." />
+        <v-empty-state v-if="!warehouses.length" :icon="mdiWarehouse" title="No warehouses yet" :text="canManage ? 'Add your first warehouse to start adding bins.' : 'Ask an administrator or warehouse manager to add one.'" />
 
         <template v-else>
             <v-chip-group v-model="warehouseId" mandatory selected-class="bg-primary text-white" class="mb-4">
