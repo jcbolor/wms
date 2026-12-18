@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\MasterData\ProductController;
 use App\Http\Controllers\Api\MasterData\SkuController;
 use App\Http\Controllers\Api\MasterData\SkuLookupController;
 use App\Http\Controllers\Api\MasterData\WarehouseController;
+use App\Http\Controllers\Api\Outbound\StockRequestController;
 use App\Http\Controllers\Api\PermissionController;
 use App\Http\Controllers\Api\RoleController;
 use App\Http\Controllers\Api\ScanController;
@@ -126,4 +127,20 @@ Route::middleware(['auth:sanctum', 'customer'])->group(function () {
         Route::post('/cycle-counts/{cycleCount}/count', [CycleCountController::class, 'count'])->name('cycle-counts.count');
         Route::post('/cycle-counts/{cycleCount}/recount', [CycleCountController::class, 'recount'])->name('cycle-counts.recount');
     });
+
+    // Outbound
+    Route::get('/stock-requests', [StockRequestController::class, 'index'])->name('stock-requests.index');
+    Route::get('/stock-requests/{stockRequest}', [StockRequestController::class, 'show'])->name('stock-requests.show');
+    Route::middleware('can:'.Permission::StockRequestsCreate->value)->group(function () {
+        Route::post('/stock-requests', [StockRequestController::class, 'store'])->name('stock-requests.store');
+        Route::post('/stock-requests/{stockRequest}/cancel', [StockRequestController::class, 'cancel'])->name('stock-requests.cancel');
+    });
+    Route::post('/stock-requests/{stockRequest}/pick', [StockRequestController::class, 'pick'])->middleware('can:'.Permission::PickingPerform->value)->name('stock-requests.pick');
+    Route::middleware('can:'.Permission::PackingPerform->value)->group(function () {
+        Route::post('/stock-requests/{stockRequest}/packages', [StockRequestController::class, 'pack'])->name('packages.store');
+        Route::delete('/packages/{package}', [StockRequestController::class, 'unpack'])->name('packages.destroy');
+    });
+    Route::post('/packages/{package}/verify', [StockRequestController::class, 'verify'])->middleware('can:'.Permission::PackingVerify->value)->name('packages.verify');
+    Route::post('/stock-requests/{stockRequest}/dispatch', [StockRequestController::class, 'dispatch'])->middleware('can:'.Permission::DispatchPerform->value)->name('stock-requests.dispatch');
+    Route::post('/packages/{package}/receive', [StockRequestController::class, 'receive'])->middleware('can:'.Permission::DeliveriesConfirm->value)->name('packages.receive');
 });

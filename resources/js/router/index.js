@@ -65,6 +65,18 @@ const routes = [
                 meta: { title: 'Cycle count', section: 'Inventory', permission: ['counts.manage', 'counts.perform', 'stock.view'] },
             },
             {
+                path: 'outbound/requests',
+                name: 'stock-requests',
+                component: () => import('../pages/outbound/StockRequestsPage.vue'),
+                meta: { title: 'Stock requests', section: 'Outbound', permission: ['stock_requests.view', 'stock_requests.create', 'picking.perform', 'packing.perform', 'packing.verify', 'dispatch.perform'] },
+            },
+            {
+                path: 'outbound/requests/:id',
+                name: 'stock-request',
+                component: () => import('../pages/outbound/StockRequestDetailPage.vue'),
+                meta: { title: 'Stock request', section: 'Outbound', permission: ['stock_requests.view', 'stock_requests.create', 'picking.perform', 'packing.perform', 'packing.verify', 'dispatch.perform'] },
+            },
+            {
                 path: 'master/products',
                 name: 'products',
                 component: () => import('../pages/master/ProductsPage.vue'),
