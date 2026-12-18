@@ -28,6 +28,39 @@ const cards = computed(() => actions.value.map((action) => ({
 })));
 
 const setUpCount = computed(() => rules.value.filter((rule) => rule.is_active).length);
+const missingCount = computed(() => cards.value.filter((card) => !card.rule).length);
+
+const starterOpen = ref(false);
+const starterRoleId = ref(null);
+const starterSaving = ref(false);
+const starterError = ref('');
+
+/** Suggests the role that already approves the most steps, so the admin usually just confirms. */
+function openStarter() {
+    const counts = {};
+    rules.value.flatMap((rule) => rule.steps).forEach((step) => {
+        counts[step.role_id] = (counts[step.role_id] ?? 0) + 1;
+    });
+    const [mostUsed] = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+    starterRoleId.value = mostUsed ? Number(mostUsed[0]) : null;
+    starterError.value = '';
+    starterOpen.value = true;
+}
+
+async function createStarterRules() {
+    starterSaving.value = true;
+    starterError.value = '';
+    try {
+        const { data } = await http.post('/api/approval-rules/starter', { role_id: starterRoleId.value });
+        notify.success(`${data.data.length} ${data.data.length === 1 ? 'rule' : 'rules'} created.`);
+        starterOpen.value = false;
+        await load();
+    } catch (error) {
+        starterError.value = errorMessage(error);
+    } finally {
+        starterSaving.value = false;
+    }
+}
 
 function autoApproveText(rule) {
     const limits = [];
@@ -78,7 +111,14 @@ onMounted(async () => {
             class="mb-6"
             :icon="mdiCheckDecagramOutline"
         >
-            {{ setUpCount }} of {{ actions.length }} actions have an active rule. An action with no active rule is refused until one is set up.
+            <div class="d-flex flex-wrap align-center ga-3">
+                <span class="flex-grow-1">
+                    {{ setUpCount }} of {{ actions.length }} actions have an active rule. An action with no active rule is refused until one is set up.
+                </span>
+                <v-btn v-if="canManage && missingCount" color="primary" variant="flat" :prepend-icon="mdiPlus" @click="openStarter">
+                    Create starter rules
+                </v-btn>
+            </div>
         </v-alert>
 
         <v-row>
@@ -153,5 +193,32 @@ onMounted(async () => {
         </v-row>
 
         <ApprovalRuleDialog v-model="dialogOpen" :action="dialogAction" :rule="dialogRule" :roles="roles" @saved="load" />
+
+        <v-dialog v-model="starterOpen" max-width="480">
+            <v-card>
+                <v-card-title class="pa-5 pb-2 text-title-large font-weight-bold text-primary">Create starter rules</v-card-title>
+                <v-card-text class="pt-3">
+                    <p class="text-body-medium mb-4">
+                        Each of the {{ missingCount }} {{ missingCount === 1 ? 'action' : 'actions' }} with no rule gets one: a person with the role
+                        below approves it, and nothing is approved automatically. You can change any rule afterwards.
+                    </p>
+                    <v-select
+                        v-model="starterRoleId"
+                        :items="roles"
+                        item-title="name"
+                        item-value="id"
+                        label="Who approves"
+                        :error-messages="starterError"
+                    />
+                </v-card-text>
+                <v-card-actions class="px-5 pb-4">
+                    <v-spacer />
+                    <v-btn variant="text" @click="starterOpen = false">Cancel</v-btn>
+                    <v-btn color="primary" variant="flat" :loading="starterSaving" :disabled="!starterRoleId" @click="createStarterRules">
+                        Create {{ missingCount }} {{ missingCount === 1 ? 'rule' : 'rules' }}
+                    </v-btn>
+                </v-card-actions>
+            </v-card>
+        </v-dialog>
     </div>
 </template>

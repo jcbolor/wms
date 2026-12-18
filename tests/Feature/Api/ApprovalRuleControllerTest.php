@@ -126,3 +126,37 @@ it('returns 403 when a viewer tries to change a rule', function () {
 
     $this->actingAs($viewer)->deleteJson("/api/approval-rules/{$rule->id}")->assertForbidden();
 });
+
+it('creates a starter rule for each action that has none, leaving existing rules alone', function () {
+    $existing = asCustomer($this->admin->customer, fn () => ApprovalRule::factory()->create([
+        'action' => ApprovalAction::BinTransfer,
+        'is_active' => false,
+    ]));
+
+    $this->actingAs($this->admin)->postJson('/api/approval-rules/starter', ['role_id' => $this->manager->id])
+        ->assertOk()
+        ->assertJsonCount(count(ApprovalAction::cases()) - 1, 'data');
+
+    $rules = asCustomer($this->admin->customer, fn () => ApprovalRule::query()->with('steps')->get()->keyBy(fn ($rule) => $rule->action->value));
+
+    expect($rules)->toHaveCount(count(ApprovalAction::cases()))
+        ->and($rules[ApprovalAction::BinTransfer->value]->is_active)->toBeFalse()
+        ->and($rules[ApprovalAction::BinTransfer->value]->version)->toBe($existing->version);
+
+    $starter = $rules[ApprovalAction::StockRequest->value];
+    expect($starter->is_active)->toBeTrue()
+        ->and($starter->auto_approve_max_quantity)->toBeNull()
+        ->and($starter->auto_approve_max_value)->toBeNull()
+        ->and($starter->steps->pluck('role_id')->all())->toBe([$this->manager->id]);
+});
+
+it('refuses starter rules without manage permission or with another customer\'s role', function () {
+    $this->actingAs(userWithPermissions([Permission::ApprovalRulesView]))
+        ->postJson('/api/approval-rules/starter', ['role_id' => $this->manager->id])
+        ->assertForbidden();
+
+    $foreignRole = asCustomer(Customer::factory()->create(), fn () => Role::factory()->create());
+
+    $this->actingAs($this->admin)->postJson('/api/approval-rules/starter', ['role_id' => $foreignRole->id])
+        ->assertUnprocessable()->assertJsonValidationErrors('role_id');
+});

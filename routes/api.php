@@ -58,6 +58,7 @@ Route::middleware(['auth:sanctum', 'customer'])->group(function () {
     Route::get('/approval-rules', [ApprovalRuleController::class, 'index'])->middleware('can:'.Permission::ApprovalRulesView->value)->name('approval-rules.index');
     Route::middleware('can:'.Permission::ApprovalRulesManage->value)->group(function () {
         Route::post('/approval-rules', [ApprovalRuleController::class, 'store'])->name('approval-rules.store');
+        Route::post('/approval-rules/starter', [ApprovalRuleController::class, 'starter'])->name('approval-rules.starter');
         Route::put('/approval-rules/{approval_rule}', [ApprovalRuleController::class, 'update'])->name('approval-rules.update');
         Route::delete('/approval-rules/{approval_rule}', [ApprovalRuleController::class, 'destroy'])->name('approval-rules.destroy');
     });
