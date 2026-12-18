@@ -37,7 +37,7 @@ class DatabaseSeeder extends Seeder
         $this->call(DefaultRolesSeeder::class);
 
         app(CurrentCustomer::class)->runAs($customer->id, function () use ($customer): void {
-            $email = 'admin@warepro.test';
+            $email = 'admin@warepro.com';
             $admin = User::query()->where('email', $email)->first()
                 ?? User::factory()->for($customer)->create(['name' => 'Demo Admin', 'email' => $email]);
 
