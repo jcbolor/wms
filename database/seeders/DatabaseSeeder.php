@@ -21,8 +21,8 @@ class DatabaseSeeder extends Seeder
         Artisan::call('warepro:sync-permissions');
 
         $customer = Customer::query()->firstOrCreate(
-            ['code' => 'DEMO'],
-            ['name' => 'Demo Customer'],
+            ['code' => '88PB'],
+            ['name' => '88 Prestige Brands'],
         );
 
         $this->call(DefaultRolesSeeder::class);

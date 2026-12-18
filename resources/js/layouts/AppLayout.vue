@@ -41,8 +41,12 @@ async function signOut() {
             </v-avatar>
             <div v-if="!rail || !mdAndUp" class="overflow-hidden">
                 <div class="text-subtitle-1 font-weight-bold">WarePro</div>
-                <div class="text-caption text-truncate" style="opacity: 0.75">{{ auth.user?.customer.name }}</div>
             </div>
+        </div>
+
+        <div v-if="!rail || !mdAndUp" class="mx-3 mb-2 px-3 py-2 rounded-lg" style="background: rgba(255, 255, 255, 0.08)">
+            <div class="text-uppercase font-weight-bold" style="font-size: 0.65rem; letter-spacing: 0.08em; opacity: 0.6">Company</div>
+            <div class="text-body-2 font-weight-medium text-truncate">{{ auth.user?.customer.name }}</div>
         </div>
 
         <v-list nav class="app-nav" color="white" density="comfortable">
@@ -96,7 +100,10 @@ async function signOut() {
                     <v-avatar color="primary" size="36" class="text-body-2 font-weight-bold">
                         {{ initials(auth.user?.name) }}
                     </v-avatar>
-                    <span class="d-none d-sm-inline ml-3 text-body-2 font-weight-medium">{{ auth.user?.name }}</span>
+                    <div class="d-none d-sm-flex flex-column align-start ml-3" style="line-height: 1.2">
+                        <span class="text-body-2 font-weight-medium">{{ auth.user?.name }}</span>
+                        <span class="text-caption text-medium-emphasis">{{ auth.user?.roles.join(', ') || 'No role' }}</span>
+                    </div>
                 </v-btn>
             </template>
 
