@@ -152,7 +152,7 @@ onMounted(async () => {
                 <v-btn value="quantity">Correct quantity</v-btn>
                 <v-btn value="status">Change status</v-btn>
             </v-btn-toggle>
-            <v-select v-model="warehouseId" :items="warehouses" item-value="id" :item-title="(w) => `${w.code} · ${w.name}`" label="Warehouse" density="compact" class="mb-2" />
+            <v-select v-model="warehouseId" :items="warehouses" item-value="id" :item-title="(w) => `${w.code} · ${w.name}`" label="Warehouse" class="mb-2" />
 
             <template v-if="kind === 'quantity'">
                 <v-radio-group v-model="direction" inline hide-details class="mb-2">

@@ -116,7 +116,7 @@ watch([report, group, search, skuId, from, to, warehouseId], () => {
             </template>
         </PageHeader>
 
-        <v-tabs v-model="report" color="primary" class="mb-4">
+        <v-tabs v-model="report" color="primary" density="compact" class="mb-3">
             <v-tab value="stock-on-hand">Stock on hand</v-tab>
             <v-tab value="movements">Movements</v-tab>
             <v-tab value="discrepancies">Discrepancies</v-tab>
@@ -124,18 +124,18 @@ watch([report, group, search, skuId, from, to, warehouseId], () => {
 
         <v-card>
             <div class="d-flex flex-wrap align-center ga-3 pa-4">
-                <v-select v-model="warehouseId" :items="warehouses" item-value="id" :item-title="(w) => `${w.code} · ${w.name}`" density="compact" hide-details style="max-width: 240px" />
+                <v-select v-model="warehouseId" :items="warehouses" item-value="id" :item-title="(w) => `${w.code} · ${w.name}`" label="Warehouse" density="compact" hide-details style="flex: 0 1 240px; min-width: 200px" />
                 <template v-if="report === 'stock-on-hand'">
-                    <v-btn-toggle v-model="group" mandatory color="primary" variant="outlined" divided density="compact" rounded="lg">
+                    <v-btn-toggle v-model="group" mandatory color="primary" variant="outlined" divided density="compact" rounded="lg" style="height: 40px">
                         <v-btn value="sku">By SKU</v-btn>
                         <v-btn value="bin">By bin</v-btn>
                     </v-btn-toggle>
-                    <v-text-field v-model="search" :prepend-inner-icon="mdiMagnify" placeholder="SKU or product" density="compact" hide-details clearable style="max-width: 280px" />
+                    <v-text-field v-model="search" :prepend-inner-icon="mdiMagnify" label="Search" placeholder="SKU or product" density="compact" hide-details clearable style="flex: 0 1 280px; min-width: 200px" />
                 </template>
                 <template v-else-if="report === 'movements'">
-                    <div style="min-width: 280px"><SkuPicker v-model="skuId" label="Any SKU" /></div>
-                    <v-text-field v-model="from" type="date" label="From" density="compact" hide-details style="max-width: 170px" />
-                    <v-text-field v-model="to" type="date" label="To" density="compact" hide-details style="max-width: 170px" />
+                    <SkuPicker v-model="skuId" label="SKU" density="compact" placeholder="Any SKU" persistent-placeholder hide-details clearable style="flex: 1 1 280px; min-width: 220px; max-width: 360px" />
+                    <v-text-field v-model="from" type="date" label="From" density="compact" hide-details style="flex: 0 0 170px" />
+                    <v-text-field v-model="to" type="date" label="To" density="compact" hide-details style="flex: 0 0 170px" />
                 </template>
             </div>
             <v-divider />
@@ -152,8 +152,8 @@ watch([report, group, search, skuId, from, to, warehouseId], () => {
             >
                 <template #[`item.sku`]="{ item }"><span class="text-mono">{{ item.sku }}</span></template>
                 <template #[`item.location`]="{ item }"><span class="text-mono">{{ item.location }}</span></template>
-                <template #[`item.posted_at`]="{ item }">{{ formatDateTime(item.posted_at) }}</template>
-                <template #[`item.date`]="{ item }">{{ formatDateTime(item.date) }}</template>
+                <template #[`item.posted_at`]="{ item }"><span class="text-no-wrap">{{ formatDateTime(item.posted_at) }}</span></template>
+                <template #[`item.date`]="{ item }"><span class="text-no-wrap">{{ formatDateTime(item.date) }}</span></template>
                 <template #[`item.quantity`]="{ item }"><span :class="Number(item.quantity) < 0 ? 'text-error' : ''">{{ item.quantity }}</span></template>
                 <template #[`item.difference`]="{ item }"><span class="font-weight-bold" :class="Number(item.difference) < 0 ? 'text-error' : 'text-success'">{{ Number(item.difference) > 0 ? '+' : '' }}{{ item.difference }}</span></template>
                 <template #[`item.value`]="{ item }">{{ item.value === null ? '—' : Number(item.value).toLocaleString(undefined, { minimumFractionDigits: 2 }) }}</template>

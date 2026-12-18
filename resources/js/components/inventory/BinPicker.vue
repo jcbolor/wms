@@ -49,7 +49,6 @@ watch(() => props.warehouseId, () => load(), { immediate: true });
         :loading="loading"
         :error-messages="errorMessages"
         no-filter
-        density="compact"
     >
         <template #item="{ props: itemProps, item }">
             <v-list-item v-bind="itemProps" :subtitle="item.zone ? `Zone ${item.zone} · ${item.kind_label}` : item.kind_label" />

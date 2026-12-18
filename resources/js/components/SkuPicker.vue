@@ -58,7 +58,6 @@ function onSelect(id) {
         :error-messages="errorMessages"
         no-filter
         hide-no-data
-        density="compact"
         @update:model-value="onSelect"
     />
 </template>

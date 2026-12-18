@@ -180,7 +180,7 @@ async function cancel(transfer) {
         </v-card>
 
         <FormDialog v-model="requestOpen" title="Request a bin transfer" :saving="saving" submit-text="Send request" width="640" @submit="submitRequest">
-            <v-select v-model="warehouseId" :items="warehouses" item-value="id" :item-title="(w) => `${w.code} · ${w.name}`" label="Warehouse" density="compact" class="mb-2" />
+            <v-select v-model="warehouseId" :items="warehouses" item-value="id" :item-title="(w) => `${w.code} · ${w.name}`" label="Warehouse" class="mb-2" />
             <div class="text-title-small font-weight-bold text-primary mb-2">What to move</div>
             <BinStockPicker v-model="source" :warehouse-id="warehouseId" />
             <v-alert v-if="errors.from_location_id" type="error" variant="tonal" density="compact" class="mb-2">{{ errors.from_location_id[0] }}</v-alert>

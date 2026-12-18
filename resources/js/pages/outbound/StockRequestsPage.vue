@@ -136,7 +136,7 @@ onMounted(async () => {
             <v-alert v-if="errors.lines" type="error" variant="tonal" density="compact" class="mb-2">{{ errors.lines[0] }}</v-alert>
             <v-row v-for="(line, index) in form.lines" :key="index" dense align="center">
                 <v-col cols="12" sm="8"><SkuPicker v-model="line.sku_id" :error-messages="errors[`lines.${index}.sku_id`]" /></v-col>
-                <v-col cols="9" sm="3"><v-text-field v-model="line.quantity" label="Quantity (base unit)" type="number" min="0" density="compact" :error-messages="errors[`lines.${index}.quantity`]" /></v-col>
+                <v-col cols="9" sm="3"><v-text-field v-model="line.quantity" label="Quantity (base unit)" type="number" min="0" :error-messages="errors[`lines.${index}.quantity`]" /></v-col>
                 <v-col cols="3" sm="1"><v-btn :icon="mdiDeleteOutline" variant="text" size="small" color="error" :disabled="form.lines.length === 1" @click="form.lines.splice(index, 1)" /></v-col>
             </v-row>
             <v-textarea v-model="form.notes" label="Notes (optional)" class="mt-2" />

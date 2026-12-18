@@ -82,7 +82,7 @@ async function save() {
         <v-sheet v-for="(line, index) in form.lines" :key="index" border rounded="lg" class="pa-3 mb-2">
             <v-row dense align="center">
                 <v-col cols="12" md="5">
-                    <SkuPicker v-model="line.sku_id" :error-messages="errors[`lines.${index}.sku_id`]" @select="pickSku(line, $event)" />
+                    <SkuPicker v-model="line.sku_id" density="compact" :error-messages="errors[`lines.${index}.sku_id`]" @select="pickSku(line, $event)" />
                 </v-col>
                 <v-col cols="6" md="2">
                     <v-select v-model="line.uom_id" :items="line.sku?.units ?? []" item-value="uom_id" item-title="unit" label="Unit" density="compact" :error-messages="errors[`lines.${index}.uom_id`]" />

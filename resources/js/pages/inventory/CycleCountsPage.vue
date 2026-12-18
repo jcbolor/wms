@@ -128,7 +128,7 @@ async function plan() {
         </v-card>
 
         <FormDialog v-model="open" title="Plan a cycle count" subtitle="Counters will see the bins and SKUs to count, but not the quantities the system holds." :saving="saving" submit-text="Plan count" @submit="plan">
-            <v-select v-model="warehouseId" :items="warehouses" item-value="id" :item-title="(w) => `${w.code} · ${w.name}`" label="Warehouse" density="compact" />
+            <v-select v-model="warehouseId" :items="warehouses" item-value="id" :item-title="(w) => `${w.code} · ${w.name}`" label="Warehouse" />
             <v-btn-toggle v-model="mode" mandatory color="primary" variant="outlined" divided rounded="lg" class="mb-4">
                 <v-btn value="zone">A whole zone</v-btn>
                 <v-btn value="bins">Chosen bins</v-btn>
