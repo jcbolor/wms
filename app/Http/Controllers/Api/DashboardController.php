@@ -87,8 +87,9 @@ class DashboardController extends Controller
         $value = null;
         $valueVisible = $user->can(Permission::CostsView->value);
         if ($valueVisible) {
+            $costs = $this->costs->averageCosts();
             foreach ((clone $physical)->selectRaw('sku_id, SUM(quantity) as total')->groupBy('sku_id')->pluck('total', 'sku_id') as $skuId => $total) {
-                $skuValue = $this->costs->valueOf($skuId, (string) $total);
+                $skuValue = $this->costs->valueAt($costs[$skuId] ?? null, (string) $total);
                 $value = $skuValue === null ? $value : bcadd($value ?? '0', $skuValue, 2);
             }
         }

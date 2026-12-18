@@ -24,20 +24,32 @@ class VerifyLedger extends Command
             ->havingRaw('SUM(quantity) <> 0')
             ->get();
 
-        $drift = DB::table('stock_balances as balances')
-            ->leftJoinSub(
-                DB::table('stock_ledger_entries')
-                    ->select('location_id', 'sku_id', DB::raw('COALESCE(lot_id, 0) as lot'), 'stock_status', DB::raw('SUM(quantity) as total'))
-                    ->groupBy('location_id', 'sku_id', DB::raw('COALESCE(lot_id, 0)'), 'stock_status'),
-                'ledger',
-                fn ($join) => $join->on('ledger.location_id', '=', 'balances.location_id')
-                    ->on('ledger.sku_id', '=', 'balances.sku_id')
-                    ->on('ledger.lot', '=', 'balances.lot_id')
-                    ->on('ledger.stock_status', '=', 'balances.stock_status'),
-            )
-            ->whereRaw('balances.quantity <> COALESCE(ledger.total, 0)')
-            ->select('balances.id', 'balances.quantity', DB::raw('COALESCE(ledger.total, 0) as ledger_total'))
-            ->get();
+        // Compare every cached balance with the ledger's total for the same bin, SKU, lot and
+        // status. The totals are summed once and matched in memory: joining the balances to a
+        // grouped ledger in SQL cannot use an index and takes hours on a large ledger.
+        $totals = [];
+        foreach (DB::table('stock_ledger_entries')
+            ->select('location_id', 'sku_id', DB::raw('COALESCE(lot_id, 0) as lot'), 'stock_status', DB::raw('SUM(quantity) as total'))
+            ->groupBy('location_id', 'sku_id', DB::raw('COALESCE(lot_id, 0)'), 'stock_status')
+            ->cursor() as $row) {
+            $totals["{$row->location_id}:{$row->sku_id}:{$row->lot}:{$row->stock_status}"] = $row->total;
+        }
+
+        $drift = collect();
+        foreach (DB::table('stock_balances')->select('id', 'location_id', 'sku_id', 'lot_id', 'stock_status', 'quantity')->orderBy('id')->cursor() as $balance) {
+            $key = "{$balance->location_id}:{$balance->sku_id}:{$balance->lot_id}:{$balance->stock_status}";
+            $ledgerTotal = $totals[$key] ?? '0';
+            unset($totals[$key]);
+            if (bccomp((string) $balance->quantity, (string) $ledgerTotal, 4) !== 0) {
+                $drift->push((object) ['id' => $balance->id, 'quantity' => $balance->quantity, 'ledger_total' => $ledgerTotal]);
+            }
+        }
+        // Ledger stock with no balance row at all is drift too.
+        foreach ($totals as $key => $total) {
+            if (bccomp((string) $total, '0', 4) !== 0) {
+                $drift->push((object) ['id' => "missing ({$key})", 'quantity' => '0', 'ledger_total' => $total]);
+            }
+        }
 
         if ($unbalanced->isEmpty() && $drift->isEmpty()) {
             $this->components->info('Ledger verified: every transaction balances and every cached balance matches.');

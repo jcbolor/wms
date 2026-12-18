@@ -8,22 +8,29 @@ use App\Enums\PackageStatus;
 use App\Enums\Permission;
 use App\Enums\ReceiptStatus;
 use App\Enums\ReservationStatus;
+use App\Enums\StockStatus;
 use App\Enums\StockTransactionType;
 use App\Http\Controllers\Controller;
 use App\Models\CycleCountLine;
 use App\Models\PackageItem;
+use App\Models\Product;
 use App\Models\ReceiptLine;
+use App\Models\Sku;
 use App\Models\StockBalance;
 use App\Models\StockLedgerEntry;
 use App\Models\StockReservation;
+use App\Models\StockTransaction;
 use App\Support\Exports\ArrayExport;
 use App\Support\Stock\CostService;
 use App\Support\Stock\Qty;
+use Closure;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Maatwebsite\Excel\Facades\Excel;
@@ -34,6 +41,9 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
  */
 class ReportController extends Controller
 {
+    /** The most rows one Excel export holds. */
+    private const EXPORT_LIMIT = 100000;
+
     public function __construct(private CostService $costs) {}
 
     /**
@@ -51,20 +61,25 @@ class ReportController extends Controller
         $showCosts = $request->user()->can(Permission::CostsView->value);
         $byBin = ($filters['group'] ?? 'sku') === 'bin';
 
-        $balances = StockBalance::query()
-            ->where('is_virtual', false)
-            ->where('quantity', '>', 0)
-            ->when($filters['warehouse_id'] ?? null, fn ($query, int $id) => $query->where('warehouse_id', $id))
-            ->when($filters['search'] ?? null, function ($query, string $search) {
-                $term = '%'.addcslashes($search, '\\%_').'%';
-                $query->whereHas('sku', fn ($query) => $query->whereLike('code', $term)->orWhereHas('product', fn ($query) => $query->whereLike('name', $term)));
-            })
-            ->with(['sku.product', 'sku.baseUnit', 'location', 'lot'])
-            ->get();
+        // A warehouse holds hundreds of thousands of bin balances, so they are never all loaded:
+        // the database filters, groups and pages, and costs are looked up for the shown rows only.
+        $warehouseId = $filters['warehouse_id'] ?? null;
+        $term = filled($filters['search'] ?? null) ? '%'.addcslashes($filters['search'], '\\%_').'%' : null;
+        $held = fn () => StockBalance::query()
+            ->where('stock_balances.is_virtual', false)
+            ->where('stock_balances.quantity', '>', 0)
+            ->when($warehouseId, fn ($query, int $id) => $query->where('stock_balances.warehouse_id', $id));
+        $matchingSkus = fn ($query) => $query->when($term, fn ($query, string $term) => $query->where(
+            fn ($query) => $query->whereLike('skus.code', $term)->orWhereIn('skus.product_id', Product::query()->whereLike('name', $term)->select('id')),
+        ));
 
         if ($byBin) {
-            $rows = $balances->sortBy([fn ($a, $b) => strcmp($a->location->code, $b->location->code), fn ($a, $b) => strcmp($a->sku->code, $b->sku->code)])
-                ->map(fn (StockBalance $balance) => [
+            $headings = ['Location', 'SKU', 'Description', 'Lot', 'Status', 'Quantity', 'Unit', ...($showCosts ? ['Value'] : [])];
+            $rowsOf = function (Collection $balances) use ($showCosts): Collection {
+                $balances->load(['sku.product', 'sku.baseUnit', 'location', 'lot']);
+                $costs = $showCosts ? $this->costs->averageCosts($balances->pluck('sku_id')->unique()->values()->all()) : [];
+
+                return $balances->map(fn (StockBalance $balance) => [
                     'location' => $balance->location->code,
                     'sku' => $balance->sku->code,
                     'description' => $balance->sku->description(),
@@ -72,42 +87,95 @@ class ReportController extends Controller
                     'status' => $balance->stock_status->label(),
                     'quantity' => Qty::format($balance->quantity),
                     'unit' => $balance->sku->baseUnit->code,
-                    ...($showCosts ? ['value' => $this->costs->valueOf($balance->sku_id, (string) $balance->quantity)] : []),
-                ])->values();
-            $headings = ['Location', 'SKU', 'Description', 'Lot', 'Status', 'Quantity', 'Unit', ...($showCosts ? ['Value'] : [])];
-        } else {
-            $reserved = StockReservation::query()->whereIn('status', ReservationStatus::open())
-                ->when($filters['warehouse_id'] ?? null, fn ($query, int $id) => $query->where('warehouse_id', $id))
-                ->selectRaw('sku_id, SUM(quantity) as total')->groupBy('sku_id')->pluck('total', 'sku_id');
+                    ...($showCosts ? ['value' => $this->costs->valueAt($costs[$balance->sku_id] ?? null, (string) $balance->quantity)] : []),
+                ]);
+            };
+            $inBinOrder = fn ($query) => $matchingSkus($query->join('skus', 'skus.id', '=', 'stock_balances.sku_id'))
+                ->join('locations', 'locations.id', '=', 'stock_balances.location_id')
+                ->select('stock_balances.*')
+                ->orderBy('locations.code')->orderBy('skus.code')->orderBy('stock_balances.id');
 
-            $rows = $balances->groupBy('sku_id')->map(function (Collection $group) use ($reserved, $showCosts) {
-                $sku = $group->first()->sku;
-                $sum = fn (string $status) => $group->where('stock_status.value', $status)->reduce(fn ($total, $balance) => bcadd($total, Qty::of($balance->quantity), 4), '0');
-                $onHand = $group->reduce(fn ($total, $balance) => bcadd($total, Qty::of($balance->quantity), 4), '0');
-                $available = $sum('available');
+            if ($request->boolean('export')) {
+                return $this->respondPaged($request, $inBinOrder($held()), $rowsOf, $headings, 'stock-on-hand');
+            }
+
+            // Sorting every balance by bin and SKU code is slow, so page by bin instead: count the
+            // rows in each bin (a few thousand bins, in code order), then load only the bins on this page.
+            $perBin = $matchingSkus($held()->join('locations', 'locations.id', '=', 'stock_balances.location_id')
+                ->when($term, fn ($query) => $query->join('skus', 'skus.id', '=', 'stock_balances.sku_id')))
+                ->groupBy('stock_balances.location_id', 'locations.code')
+                ->orderBy('locations.code')
+                ->selectRaw('stock_balances.location_id, COUNT(*) as balances')
+                ->pluck('balances', 'location_id');
+
+            $perPage = min(500, max(10, (int) $request->input('per_page', 50)));
+            $offset = (max(1, (int) $request->input('page', 1)) - 1) * $perPage;
+            [$bins, $seen, $skip] = [[], 0, 0];
+            foreach ($perBin as $locationId => $count) {
+                if ($seen + $count <= $offset) {
+                    $seen += $count;
+
+                    continue;
+                }
+                if ($bins === []) {
+                    $skip = $offset - $seen;
+                }
+                $bins[] = $locationId;
+                $seen += $count;
+                if ($seen >= $offset + $perPage) {
+                    break;
+                }
+            }
+
+            $page = $bins === [] ? (new StockBalance)->newCollection() : $inBinOrder($held()->whereIn('stock_balances.location_id', $bins))->get()->slice($skip, $perPage)->values();
+
+            return response()->json(['data' => $rowsOf($page)->values(), 'meta' => ['total' => (int) $perBin->sum()]]);
+        }
+
+        // By SKU: walk the SKU list in code order and keep those with stock, then add up only
+        // the shown SKUs' balances.
+        $headings = ['SKU', 'Description', 'Unit', 'On hand', 'Available', 'Allocated', 'Can promise', 'Quarantine', 'Damaged', ...($showCosts ? ['Value'] : [])];
+        $skusWithStock = $matchingSkus(Sku::query()->whereExists(fn ($query) => $query->from('stock_balances')
+            ->whereColumn('stock_balances.sku_id', 'skus.id')
+            ->where('stock_balances.is_virtual', false)
+            ->where('stock_balances.quantity', '>', 0)
+            ->when($warehouseId, fn ($query, int $id) => $query->where('stock_balances.warehouse_id', $id))))
+            ->orderBy('skus.code');
+
+        $map = function (Collection $skus) use ($held, $warehouseId, $showCosts): Collection {
+            $skuIds = $skus->pluck('id')->all();
+            $skus->load(['product', 'baseUnit']);
+            $sumOf = fn (string $status) => DB::raw("SUM(CASE WHEN stock_status = '{$status}' THEN quantity ELSE 0 END) as {$status}");
+            $totals = $held()->whereIn('stock_balances.sku_id', $skuIds)->groupBy('sku_id')
+                ->select('sku_id', DB::raw('SUM(quantity) as on_hand'), $sumOf(StockStatus::Available->value), $sumOf(StockStatus::Quarantine->value), $sumOf(StockStatus::Damaged->value))
+                ->get()->keyBy('sku_id');
+            $reserved = StockReservation::query()->whereIn('status', ReservationStatus::open())->whereIn('sku_id', $skuIds)
+                ->when($warehouseId, fn ($query, int $id) => $query->where('warehouse_id', $id))
+                ->selectRaw('sku_id, SUM(quantity) as total')->groupBy('sku_id')->pluck('total', 'sku_id');
+            $costs = $showCosts ? $this->costs->averageCosts($skuIds) : [];
+
+            return $skus->map(function (Sku $sku) use ($totals, $reserved, $costs, $showCosts) {
+                $row = $totals[$sku->id];
+                $allocated = Qty::of($reserved[$sku->id] ?? 0);
 
                 return [
                     'sku' => $sku->code,
                     'description' => $sku->description(),
                     'unit' => $sku->baseUnit->code,
-                    'on_hand' => Qty::format($onHand),
-                    'available' => Qty::format($available),
-                    'allocated' => Qty::format(Qty::of($reserved[$sku->id] ?? 0)),
-                    'can_promise' => Qty::format(bcsub($available, Qty::of($reserved[$sku->id] ?? 0), 4)),
-                    'quarantine' => Qty::format($sum('quarantine')),
-                    'damaged' => Qty::format($sum('damaged')),
-                    ...($showCosts ? ['value' => $this->costs->valueOf($sku->id, $onHand)] : []),
+                    'on_hand' => Qty::format($row->on_hand),
+                    'available' => Qty::format($row->available),
+                    'allocated' => Qty::format($allocated),
+                    'can_promise' => Qty::format(bcsub(Qty::of($row->available), $allocated, 4)),
+                    'quarantine' => Qty::format($row->quarantine),
+                    'damaged' => Qty::format($row->damaged),
+                    ...($showCosts ? ['value' => $this->costs->valueAt($costs[$sku->id] ?? null, Qty::of($row->on_hand))] : []),
                 ];
-            })->sortBy('sku')->values();
-            $headings = ['SKU', 'Description', 'Unit', 'On hand', 'Available', 'Allocated', 'Can promise', 'Quarantine', 'Damaged', ...($showCosts ? ['Value'] : [])];
-        }
+            });
+        };
 
-        return $this->respond($request, $rows, $headings, 'stock-on-hand');
+        return $this->respondPaged($request, $skusWithStock, $map, $headings, 'stock-on-hand');
     }
 
-    /**
-     * Every posted stock line, newest first: the movement history.
-     */
     public function movements(Request $request): JsonResponse|BinaryFileResponse
     {
         $this->authorizeReport($request);
@@ -120,20 +188,21 @@ class ReportController extends Controller
             'to' => ['nullable', 'date', 'after_or_equal:from'],
         ]);
 
-        $entries = StockLedgerEntry::query()
-            ->with(['transaction.poster', 'location', 'sku', 'lot'])
-            ->whereHas('location', fn ($query) => $query->whereNotIn('kind', LocationKind::virtual()))
-            ->when($filters['warehouse_id'] ?? null, fn ($query, int $id) => $query->whereHas('transaction', fn ($query) => $query->where('warehouse_id', $id)))
-            ->when($filters['sku_id'] ?? null, fn ($query, int $id) => $query->where('sku_id', $id))
-            ->when($filters['type'] ?? null, fn ($query, string $type) => $query->whereHas('transaction', fn ($query) => $query->where('type', $type)))
-            ->when($filters['from'] ?? null, fn ($query, string $from) => $query->where('posted_at', '>=', $from))
-            ->when($filters['to'] ?? null, fn ($query, string $to) => $query->where('posted_at', '<', now()->parse($to)->addDay()->startOfDay()))
-            ->orderByDesc('posted_at')
-            ->orderByDesc('id')
-            ->limit($request->boolean('export') ? 50000 : 2000)
-            ->get();
+        // Real bins only, newest first, paged in the database. Joins instead of per-row lookups,
+        // and the (customer_id, posted_at) index keeps the newest-first scan short.
+        $query = StockLedgerEntry::query()
+            ->join('locations', 'locations.id', '=', 'stock_ledger_entries.location_id')
+            ->whereNotIn('locations.kind', LocationKind::virtual())
+            ->when($filters['warehouse_id'] ?? null, fn ($query, int $id) => $query->where('locations.warehouse_id', $id))
+            ->when($filters['sku_id'] ?? null, fn ($query, int $id) => $query->where('stock_ledger_entries.sku_id', $id))
+            ->when($filters['type'] ?? null, fn ($query, string $type) => $query->whereIn('stock_ledger_entries.stock_transaction_id', StockTransaction::query()->where('type', $type)->select('id')))
+            ->when($filters['from'] ?? null, fn ($query, string $from) => $query->where('stock_ledger_entries.posted_at', '>=', $from))
+            ->when($filters['to'] ?? null, fn ($query, string $to) => $query->where('stock_ledger_entries.posted_at', '<', now()->parse($to)->addDay()->startOfDay()))
+            ->select('stock_ledger_entries.*')
+            ->orderByDesc('stock_ledger_entries.posted_at')
+            ->orderByDesc('stock_ledger_entries.id');
 
-        $rows = $entries->map(fn (StockLedgerEntry $entry) => [
+        $map = fn (Collection $page): Collection => $page->load(['transaction.poster', 'location', 'sku', 'lot'])->map(fn (StockLedgerEntry $entry) => [
             'posted_at' => $entry->posted_at->toIso8601String(),
             'type' => $entry->transaction->type->label(),
             'location' => $entry->location->code,
@@ -145,7 +214,7 @@ class ReportController extends Controller
             'note' => $entry->transaction->note,
         ]);
 
-        return $this->respond($request, $rows, ['Posted', 'Type', 'Location', 'SKU', 'Lot', 'Status', 'Quantity', 'By', 'Note'], 'stock-movements');
+        return $this->respondPaged($request, $query, $map, ['Posted', 'Type', 'Location', 'SKU', 'Lot', 'Status', 'Quantity', 'By', 'Note'], 'stock-movements');
     }
 
     /**
@@ -155,13 +224,15 @@ class ReportController extends Controller
     {
         $this->authorizeReport($request);
 
+        // Each list is narrowed to the lines with a difference first; their documents and SKUs
+        // are loaded only for those.
         $receiving = ReceiptLine::query()
-            ->with(['receipt', 'sku'])
             ->whereHas('receipt', fn ($query) => $query->whereIn('status', [ReceiptStatus::Discrepancy, ReceiptStatus::Completed]))
             ->get()
             ->filter(fn ($line) => ($line->checked_quantity !== null && bccomp(Qty::of($line->checked_quantity), Qty::of($line->received_quantity), 4) !== 0)
                 || bccomp(Qty::of($line->rejected_quantity), '0', 4) > 0
                 || ($line->expected_quantity !== null && bccomp($line->finalQuantity(), Qty::of($line->expected_quantity), 4) !== 0))
+            ->load(['receipt', 'sku'])
             ->map(fn ($line) => [
                 'date' => $line->receipt->updated_at->toIso8601String(),
                 'kind' => 'Receiving',
@@ -174,10 +245,10 @@ class ReportController extends Controller
             ]);
 
         $counts = CycleCountLine::query()
-            ->with(['sku', 'location', 'cycleCount'])
             ->whereHas('cycleCount', fn ($query) => $query->whereIn('status', [CycleCountStatus::PendingApproval, CycleCountStatus::Posted]))
             ->get()
             ->filter(fn ($line) => bccomp($line->variance(), '0', 4) !== 0)
+            ->load(['sku', 'location', 'cycleCount'])
             ->map(fn ($line) => [
                 'date' => $line->updated_at->toIso8601String(),
                 'kind' => 'Cycle count',
@@ -190,10 +261,10 @@ class ReportController extends Controller
             ]);
 
         $deliveries = PackageItem::query()
-            ->with(['sku', 'package.stockRequest.store'])
             ->whereHas('package', fn ($query) => $query->where('status', PackageStatus::Delivered))
             ->get()
             ->filter(fn ($item) => bccomp(Qty::of($item->received_quantity), Qty::of($item->quantity), 4) !== 0)
+            ->load(['sku', 'package.stockRequest.store'])
             ->map(fn ($item) => [
                 'date' => $item->package->received_at?->toIso8601String(),
                 'kind' => 'Delivery',
@@ -220,6 +291,29 @@ class ReportController extends Controller
      * @param  Collection<int, array<string, mixed>>  $rows
      * @param  list<string>  $headings
      */
+    /**
+     * A report from a database query: one page of rows for the screen, or every row for Excel.
+     *
+     * @param  Closure(Collection): Collection  $map  turns a page (or the whole export) into report rows
+     * @param  list<string>  $headings
+     */
+    private function respondPaged(Request $request, Builder $query, Closure $map, array $headings, string $name): JsonResponse|BinaryFileResponse
+    {
+        if ($request->boolean('export')) {
+            // A whole warehouse in one sheet can take longer than a screen request is allowed.
+            set_time_limit(120);
+            $rows = collect();
+            (clone $query)->limit(self::EXPORT_LIMIT)->get()->chunk(2000)->each(fn (Collection $chunk) => $rows->push(...$map($chunk->values())->all()));
+
+            return Excel::download(new ArrayExport($headings, $rows->map(fn ($row) => array_values($row))->all()), "warepro-{$name}-".now()->format('Ymd-His').'.xlsx');
+        }
+
+        $perPage = min(500, max(10, (int) $request->input('per_page', 50)));
+        $page = $query->paginate($perPage);
+
+        return response()->json(['data' => $map($query->getModel()->newCollection($page->items()))->values(), 'meta' => ['total' => $page->total()]]);
+    }
+
     private function respond(Request $request, Collection $rows, array $headings, string $name): JsonResponse|BinaryFileResponse
     {
         if ($request->boolean('export')) {

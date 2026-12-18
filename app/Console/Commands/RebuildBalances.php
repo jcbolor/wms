@@ -29,17 +29,25 @@ class RebuildBalances extends Command
 
             DB::table('stock_balances')->update(['quantity' => 0]);
 
-            foreach ($totals as $row) {
-                $fixed += DB::table('stock_balances')->updateOrInsert(
-                    ['location_id' => $row->location_id, 'sku_id' => $row->sku_id, 'lot_id' => $row->lot_id, 'stock_status' => $row->stock_status],
-                    [
+            // Written 1,000 rows per statement; one statement per balance takes minutes on a large ledger.
+            $now = now();
+            foreach ($totals->chunk(1000) as $chunk) {
+                DB::table('stock_balances')->upsert(
+                    $chunk->map(fn ($row) => [
                         'customer_id' => $row->customer_id,
                         'warehouse_id' => $row->warehouse_id,
+                        'location_id' => $row->location_id,
+                        'sku_id' => $row->sku_id,
+                        'lot_id' => $row->lot_id,
+                        'stock_status' => $row->stock_status,
                         'quantity' => $row->total,
                         'is_virtual' => LocationKind::from($row->kind)->isVirtual(),
-                        'updated_at' => now(),
-                    ],
-                ) ? 1 : 0;
+                        'updated_at' => $now,
+                    ])->values()->all(),
+                    ['location_id', 'sku_id', 'lot_id', 'stock_status'],
+                    ['customer_id', 'warehouse_id', 'quantity', 'is_virtual', 'updated_at'],
+                );
+                $fixed += $chunk->count();
             }
         });
 

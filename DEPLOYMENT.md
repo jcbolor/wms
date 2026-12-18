@@ -46,6 +46,13 @@ location /build/assets/ {
 }
 ```
 
+Excel exports of a whole warehouse can take up to two minutes, so let PHP answer that long
+(inside the `location ~ \.php$` block):
+
+```
+fastcgi_read_timeout 120s;
+```
+
 Do not add long caching for `/sw.js` or `/manifest.webmanifest`; the app serves those itself with
 no-cache so updates reach installed apps.
 
