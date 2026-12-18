@@ -53,11 +53,6 @@ async function signOut() {
             <span v-if="!rail || !mdAndUp" class="text-title-large font-weight-bold">WarePro</span>
         </div>
 
-        <div v-if="!rail || !mdAndUp" class="mx-3 px-4 py-2 rounded-lg" style="background: rgba(255, 255, 255, 0.07)">
-            <div class="text-label-small text-uppercase" style="opacity: 0.6; letter-spacing: 0.08em; line-height: 1.2">Company</div>
-            <div class="text-body-medium font-weight-medium text-truncate">{{ auth.user?.customer.name }}</div>
-        </div>
-
         <v-list nav class="app-nav px-3 pt-1" density="comfortable">
             <template v-for="section in sections" :key="section.title">
                 <v-list-subheader v-if="!rail || !mdAndUp" class="app-nav-subheader text-label-small text-uppercase font-weight-bold" style="color: rgba(255, 255, 255, 0.5)">
