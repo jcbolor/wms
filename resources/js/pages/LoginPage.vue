@@ -50,27 +50,27 @@ async function submit() {
 <template>
     <v-main class="bg-surface">
         <v-row no-gutters class="fill-height" style="min-height: 100vh">
-            <v-col cols="12" md="6" lg="5" class="d-none d-md-flex bg-primary pa-12 flex-column">
+            <v-col cols="12" md="6" lg="5" class="d-none d-md-flex bg-brand pa-12 flex-column">
                 <div class="d-flex align-center ga-3">
-                    <v-avatar color="white" rounded="lg" size="44">
-                        <v-icon :icon="mdiWarehouse" color="primary" />
+                    <v-avatar color="highlight" rounded="lg" size="44">
+                        <v-icon :icon="mdiWarehouse" color="on-highlight" />
                     </v-avatar>
-                    <span class="text-h6 font-weight-bold">WarePro</span>
+                    <span class="text-title-large font-weight-bold">WarePro</span>
                 </div>
 
                 <div class="my-auto" style="max-width: 440px">
-                    <h1 class="text-h4 font-weight-bold mb-4">Warehouse control you can audit.</h1>
-                    <p class="text-body-1 mb-10" style="opacity: 0.8">
+                    <h1 class="text-headline-medium font-weight-bold mb-4">Warehouse control you can audit.</h1>
+                    <p class="text-body-large mb-10" style="opacity: 0.8">
                         For brand owners and distributors who supply their own stores.
                     </p>
 
                     <div v-for="item in highlights" :key="item.title" class="d-flex ga-4 mb-6">
-                        <v-avatar color="white" variant="tonal" rounded="lg" size="40">
+                        <v-avatar color="highlight" variant="tonal" rounded="lg" size="40">
                             <v-icon :icon="item.icon" />
                         </v-avatar>
                         <div>
-                            <div class="text-subtitle-1 font-weight-bold">{{ item.title }}</div>
-                            <div class="text-body-2" style="opacity: 0.75">{{ item.text }}</div>
+                            <div class="text-title-medium font-weight-bold">{{ item.title }}</div>
+                            <div class="text-body-medium" style="opacity: 0.75">{{ item.text }}</div>
                         </div>
                     </div>
                 </div>
@@ -79,14 +79,14 @@ async function submit() {
             <v-col cols="12" md="6" lg="7" class="d-flex align-center justify-center pa-6">
                 <div style="width: 100%; max-width: 400px">
                     <div class="d-flex d-md-none align-center ga-3 mb-10">
-                        <v-avatar color="primary" rounded="lg" size="40">
-                            <v-icon :icon="mdiWarehouse" color="white" />
+                        <v-avatar color="highlight" rounded="lg" size="40">
+                            <v-icon :icon="mdiWarehouse" color="on-highlight" />
                         </v-avatar>
-                        <span class="text-h6 font-weight-bold text-primary">WarePro</span>
+                        <span class="text-title-large font-weight-bold text-primary">WarePro</span>
                     </div>
 
-                    <h2 class="text-h5 font-weight-bold text-primary">Sign in</h2>
-                    <p class="text-body-2 text-medium-emphasis mt-1 mb-8">Use the email your administrator gave you.</p>
+                    <h2 class="text-headline-small font-weight-bold text-primary">Sign in</h2>
+                    <p class="text-body-medium text-medium-emphasis mt-1 mb-8">Use the email your administrator gave you.</p>
 
                     <v-alert v-if="message" type="error" variant="tonal" density="compact" class="mb-6">{{ message }}</v-alert>
 

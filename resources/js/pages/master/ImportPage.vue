@@ -63,10 +63,10 @@ async function send(type, commit) {
                         <template #prepend>
                             <v-avatar color="primary" variant="tonal" rounded="lg"><v-icon :icon="mdiFileExcelOutline" /></v-avatar>
                         </template>
-                        <v-card-title class="text-subtitle-1 font-weight-bold text-primary">{{ type.title }}</v-card-title>
+                        <v-card-title class="text-title-medium font-weight-bold text-primary">{{ type.title }}</v-card-title>
                     </v-card-item>
                     <v-card-text class="flex-grow-1">
-                        <p class="text-body-2 text-medium-emphasis mb-4">{{ type.text }}</p>
+                        <p class="text-body-medium text-medium-emphasis mb-4">{{ type.text }}</p>
                         <v-btn variant="text" color="primary" :prepend-icon="mdiDownload" class="mb-3 px-0" @click="download(type.key)">Download template</v-btn>
                         <v-file-input
                             v-model="state[type.key].file"
@@ -100,7 +100,7 @@ async function send(type, commit) {
                                     <tbody>
                                         <tr v-for="error in state[type.key].result.errors" :key="error.row">
                                             <td class="text-mono">{{ error.row }}</td>
-                                            <td class="text-body-2">{{ error.messages.join(' ') }}</td>
+                                            <td class="text-body-medium">{{ error.messages.join(' ') }}</td>
                                         </tr>
                                     </tbody>
                                 </v-table>

@@ -77,7 +77,7 @@ async function save() {
     <v-dialog v-model="open" max-width="560" :fullscreen="xs" persistent>
         <v-card :rounded="xs ? 0 : 'lg'">
             <v-card-item class="pa-6 pb-2">
-                <v-card-title class="text-h6 font-weight-bold text-primary">
+                <v-card-title class="text-title-large font-weight-bold text-primary">
                     {{ editing ? 'Edit user' : 'Add user' }}
                 </v-card-title>
                 <v-card-subtitle>

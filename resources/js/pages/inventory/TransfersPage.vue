@@ -165,12 +165,12 @@ async function cancel(transfer) {
                 <template #[`item.transfer_no`]="{ item }"><span class="text-mono font-weight-medium">{{ item.transfer_no }}</span></template>
                 <template #[`item.sku`]="{ item }">
                     <div class="text-mono">{{ item.sku.code }}</div>
-                    <div class="text-caption text-medium-emphasis">{{ item.sku.description }}<template v-if="item.lot_no"> · lot {{ item.lot_no }}</template></div>
+                    <div class="text-body-small text-medium-emphasis">{{ item.sku.description }}<template v-if="item.lot_no"> · lot {{ item.lot_no }}</template></div>
                 </template>
                 <template #[`item.move`]="{ item }"><span class="text-mono">{{ item.from.code }}</span> → <span class="text-mono">{{ item.to.code }}</span></template>
                 <template #[`item.quantity`]="{ item }">{{ formatDecimal(item.quantity) }}</template>
                 <template #[`item.status`]="{ item }"><v-chip :color="requestStatusColor[item.status]" size="small" variant="tonal">{{ item.status_label }}</v-chip></template>
-                <template #[`item.created_at`]="{ item }">{{ timeAgo(item.created_at) }}<div class="text-caption text-medium-emphasis">{{ item.requested_by?.name }}</div></template>
+                <template #[`item.created_at`]="{ item }">{{ timeAgo(item.created_at) }}<div class="text-body-small text-medium-emphasis">{{ item.requested_by?.name }}</div></template>
                 <template #[`item.actions`]="{ item }">
                     <v-btn v-if="item.status === 'approved' && auth.can('transfers.perform')" size="small" color="primary" :prepend-icon="mdiSwapHorizontal" @click="openPerform(item)">Carry out</v-btn>
                     <v-btn v-if="['pending_approval', 'approved'].includes(item.status) && auth.can('transfers.request')" size="small" variant="text" color="error" @click="cancel(item)">Cancel</v-btn>
@@ -181,7 +181,7 @@ async function cancel(transfer) {
 
         <FormDialog v-model="requestOpen" title="Request a bin transfer" :saving="saving" submit-text="Send request" width="640" @submit="submitRequest">
             <v-select v-model="warehouseId" :items="warehouses" item-value="id" :item-title="(w) => `${w.code} · ${w.name}`" label="Warehouse" density="compact" class="mb-2" />
-            <div class="text-subtitle-2 font-weight-bold text-primary mb-2">What to move</div>
+            <div class="text-title-small font-weight-bold text-primary mb-2">What to move</div>
             <BinStockPicker v-model="source" :warehouse-id="warehouseId" />
             <v-alert v-if="errors.from_location_id" type="error" variant="tonal" density="compact" class="mb-2">{{ errors.from_location_id[0] }}</v-alert>
             <v-row dense class="mt-2">

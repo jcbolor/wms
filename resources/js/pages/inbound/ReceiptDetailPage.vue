@@ -122,10 +122,10 @@ onMounted(load);
         <v-card class="mb-4 pa-4">
             <div class="d-flex flex-wrap ga-6">
                 <div v-for="(step, index) in steps" :key="step.title" class="d-flex align-center ga-3">
-                    <v-avatar :color="step.done ? 'primary' : 'grey-lighten-2'" size="28" class="text-caption font-weight-bold">{{ index + 1 }}</v-avatar>
+                    <v-avatar :color="step.done ? 'primary' : 'grey-lighten-2'" size="28" class="text-body-small font-weight-bold">{{ index + 1 }}</v-avatar>
                     <div>
                         <div class="font-weight-medium" :class="step.done ? 'text-primary' : 'text-medium-emphasis'">{{ step.title }}</div>
-                        <div v-if="step.done && step.when" class="text-caption text-medium-emphasis">{{ formatDateTime(step.when) }}<template v-if="step.who"> · {{ step.who }}</template></div>
+                        <div v-if="step.done && step.when" class="text-body-small text-medium-emphasis">{{ formatDateTime(step.when) }}<template v-if="step.who"> · {{ step.who }}</template></div>
                     </div>
                 </div>
             </div>
@@ -135,7 +135,7 @@ onMounted(load);
             <v-col cols="12" :lg="receipt.approval ? 8 : 12">
                 <v-card>
                     <v-card-item>
-                        <v-card-title class="text-subtitle-1 font-weight-bold text-primary">
+                        <v-card-title class="text-title-medium font-weight-bold text-primary">
                             {{ mode === 'count' ? 'Count the delivery' : mode === 'check' ? 'Independent check' : 'Lines' }}
                         </v-card-title>
                         <v-card-subtitle v-if="mode === 'check'" style="white-space: normal">
@@ -168,7 +168,7 @@ onMounted(load);
                             <tr v-for="line in receipt.lines" :key="line.id">
                                 <td>
                                     <div class="font-weight-medium text-mono">{{ line.sku_code }}</div>
-                                    <div class="text-caption text-medium-emphasis">{{ line.sku_description }}<template v-if="line.lot_no"> · lot {{ line.lot_no }}</template></div>
+                                    <div class="text-body-small text-medium-emphasis">{{ line.sku_description }}<template v-if="line.lot_no"> · lot {{ line.lot_no }}</template></div>
                                 </td>
                                 <td>{{ line.unit }}</td>
                                 <td class="text-end">{{ formatDecimal(line.expected_quantity) || '—' }}</td>
@@ -177,7 +177,7 @@ onMounted(load);
                                     <td v-if="receipt.checked_at || receipt.status !== 'completed'" class="text-end" :class="line.checked_quantity !== null && line.received_quantity !== null && Number(line.checked_quantity) !== Number(line.received_quantity) ? 'text-warning font-weight-bold' : ''">
                                         {{ formatDecimal(line.checked_quantity) || '—' }}
                                     </td>
-                                    <td class="text-end">{{ formatDecimal(line.rejected_quantity) || '—' }}<div v-if="line.reject_reason" class="text-caption text-medium-emphasis">{{ line.reject_reason }}</div></td>
+                                    <td class="text-end">{{ formatDecimal(line.rejected_quantity) || '—' }}<div v-if="line.reject_reason" class="text-body-small text-medium-emphasis">{{ line.reject_reason }}</div></td>
                                 </template>
                                 <template v-else>
                                     <td><v-text-field v-model="counts[line.id].quantity" type="number" min="0" density="compact" hide-details="auto" :error-messages="errors[`lines.${line.id}.${quantityField}`]" /></td>

@@ -68,8 +68,8 @@ function isChosen(row) {
                 <v-list-item-subtitle>{{ row.sku.description }}<template v-if="row.lot_no"> · lot {{ row.lot_no }}</template></v-list-item-subtitle>
                 <template #append>
                     <div class="text-end">
-                        <div class="font-weight-bold">{{ formatDecimal(row.movable) }} <span class="text-caption">{{ row.sku.unit }}</span></div>
-                        <div v-if="statuses.length > 1 || row.status !== 'available'" class="text-caption text-medium-emphasis">{{ row.status_label }}</div>
+                        <div class="font-weight-bold">{{ formatDecimal(row.movable) }} <span class="text-body-small">{{ row.sku.unit }}</span></div>
+                        <div v-if="statuses.length > 1 || row.status !== 'available'" class="text-body-small text-medium-emphasis">{{ row.status_label }}</div>
                     </div>
                 </template>
             </v-list-item>

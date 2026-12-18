@@ -78,7 +78,7 @@ async function save() {
         </v-row>
 
         <div class="d-flex align-center mt-4 mb-2">
-            <span class="text-subtitle-2 font-weight-bold text-primary">Pack levels and barcodes</span>
+            <span class="text-title-small font-weight-bold text-primary">Pack levels and barcodes</span>
             <v-spacer />
             <v-btn size="small" variant="tonal" color="primary" :prepend-icon="mdiPlus" :disabled="!packUnits.length" @click="form.units.push({ uom_id: packUnits[0].id, factor: 12, barcode: '' })">
                 Add pack level

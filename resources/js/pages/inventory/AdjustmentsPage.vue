@@ -138,11 +138,11 @@ onMounted(async () => {
                         <span v-else :class="Number(item.quantity) < 0 ? 'text-error' : 'text-success'">{{ Number(item.quantity) > 0 ? '+' : '' }}{{ formatDecimal(item.quantity) }}</span>
                         <span v-if="item.kind !== 'status'"> × <span class="text-mono">{{ item.sku.code }}</span></span>
                     </div>
-                    <div class="text-caption text-medium-emphasis">{{ item.sku.description }}</div>
+                    <div class="text-body-small text-medium-emphasis">{{ item.sku.description }}</div>
                 </template>
                 <template #[`item.location`]="{ item }"><span class="text-mono">{{ item.location.code }}</span></template>
                 <template #[`item.status`]="{ item }"><v-chip :color="requestStatusColor[item.status]" size="small" variant="tonal">{{ item.status === 'completed' ? 'Posted' : item.status_label }}</v-chip></template>
-                <template #[`item.created_at`]="{ item }">{{ timeAgo(item.created_at) }}<div class="text-caption text-medium-emphasis">{{ item.requested_by?.name }}</div></template>
+                <template #[`item.created_at`]="{ item }">{{ timeAgo(item.created_at) }}<div class="text-body-small text-medium-emphasis">{{ item.requested_by?.name }}</div></template>
                 <template #no-data><v-empty-state title="No adjustments" class="py-10" /></template>
             </v-data-table-server>
         </v-card>

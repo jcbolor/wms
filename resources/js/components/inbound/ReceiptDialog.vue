@@ -58,7 +58,7 @@ async function save() {
         </v-row>
 
         <div class="d-flex align-center mb-2">
-            <span class="text-subtitle-2 font-weight-bold text-primary">Lines</span>
+            <span class="text-title-small font-weight-bold text-primary">Lines</span>
             <v-spacer />
             <v-btn size="small" variant="tonal" color="primary" :prepend-icon="mdiPlus" @click="form.lines.push(blankLine())">Add line</v-btn>
         </div>

@@ -181,7 +181,7 @@ onMounted(async () => {
                                 <v-icon :icon="mdiShieldAccountOutline" />
                             </v-avatar>
                         </template>
-                        <v-card-title class="text-h6 font-weight-bold text-primary">{{ isNew ? 'New role' : draft.name }}</v-card-title>
+                        <v-card-title class="text-title-large font-weight-bold text-primary">{{ isNew ? 'New role' : draft.name }}</v-card-title>
                         <template #append>
                             <v-chip v-if="dirty && canManage" color="warning" size="small" variant="tonal">Unsaved changes</v-chip>
                         </template>
@@ -197,7 +197,7 @@ onMounted(async () => {
                             </v-col>
                         </v-row>
 
-                        <div class="text-subtitle-2 font-weight-bold text-primary mt-2 mb-3">Permissions</div>
+                        <div class="text-title-small font-weight-bold text-primary mt-2 mb-3">Permissions</div>
 
                         <v-row dense>
                             <v-col v-for="group in groups" :key="group.name" cols="12" lg="6">

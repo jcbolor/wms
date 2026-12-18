@@ -121,7 +121,7 @@ onMounted(load);
             <v-col cols="12" :lg="count.approval ? 8 : 12">
                 <v-card>
                     <v-card-item>
-                        <v-card-title class="text-subtitle-1 font-weight-bold text-primary">
+                        <v-card-title class="text-title-medium font-weight-bold text-primary">
                             {{ mode === 'count' ? 'Count each bin' : mode === 'recount' ? 'Recount the highlighted lines' : 'Lines' }}
                         </v-card-title>
                         <v-card-subtitle v-if="mode !== 'view'" style="white-space: normal">Count what is physically there. Enter 0 for anything missing.</v-card-subtitle>
@@ -146,7 +146,7 @@ onMounted(load);
                                 <tr v-for="line in group.lines" :key="line.id" :style="line.needs_recount ? 'background: rgba(168, 98, 0, 0.07)' : ''">
                                     <td>
                                         <div class="text-mono">{{ line.sku.code }}</div>
-                                        <div class="text-caption text-medium-emphasis">{{ line.sku.description }}<template v-if="line.lot_no"> · lot {{ line.lot_no }}</template></div>
+                                        <div class="text-body-small text-medium-emphasis">{{ line.sku.description }}<template v-if="line.lot_no"> · lot {{ line.lot_no }}</template></div>
                                     </td>
                                     <td class="text-end" style="width: 150px">
                                         <v-text-field v-if="mode === 'count'" v-model="quantities[line.id]" type="number" min="0" density="compact" hide-details :suffix="line.sku.unit" />

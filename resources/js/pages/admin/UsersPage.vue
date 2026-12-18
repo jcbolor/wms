@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import { mdiAccountOffOutline, mdiAccountPlusOutline, mdiAccountReactivateOutline, mdiDotsVertical, mdiMagnify, mdiPencilOutline } from '@mdi/js';
 import PageHeader from '../../components/PageHeader.vue';
 import UserDialog from '../../components/users/UserDialog.vue';
@@ -26,7 +27,8 @@ const users = ref([]);
 const total = ref(0);
 const loading = ref(false);
 const roles = ref([]);
-const filters = reactive({ search: '', status: 'all', role_id: null });
+// Search results in the top bar open this page already filtered (?search=email).
+const filters = reactive({ search: useRoute().query.search ?? '', status: 'all', role_id: null });
 const page = ref(1);
 const itemsPerPage = ref(25);
 const sortBy = ref([{ key: 'name', order: 'asc' }]);
@@ -169,7 +171,7 @@ onMounted(async () => {
             >
                 <template #[`item.name`]="{ item }">
                     <div class="d-flex align-center ga-3 py-2">
-                        <v-avatar :color="item.is_active ? 'primary' : 'grey-lighten-1'" variant="tonal" size="36" class="text-caption font-weight-bold">
+                        <v-avatar :color="item.is_active ? 'primary' : 'grey-lighten-1'" variant="tonal" size="36" class="text-body-small font-weight-bold">
                             {{ initials(item.name) }}
                         </v-avatar>
                         <div>
@@ -177,7 +179,7 @@ onMounted(async () => {
                                 {{ item.name }}
                                 <v-chip v-if="item.id === auth.user?.id" size="x-small" class="ml-1">You</v-chip>
                             </div>
-                            <div class="text-caption text-medium-emphasis">{{ item.email }}</div>
+                            <div class="text-body-small text-medium-emphasis">{{ item.email }}</div>
                         </div>
                     </div>
                 </template>
@@ -185,7 +187,7 @@ onMounted(async () => {
                 <template #[`item.roles`]="{ item }">
                     <div class="d-flex flex-wrap ga-1">
                         <v-chip v-for="role in item.roles" :key="role.id" size="small" color="primary" variant="tonal">{{ role.name }}</v-chip>
-                        <span v-if="!item.roles.length" class="text-caption text-medium-emphasis">No roles</span>
+                        <span v-if="!item.roles.length" class="text-body-small text-medium-emphasis">No roles</span>
                     </div>
                 </template>
 

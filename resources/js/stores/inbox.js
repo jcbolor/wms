@@ -1,15 +1,21 @@
 import { defineStore } from 'pinia';
 import http from '../plugins/http';
 
-/** How many approvals wait for the signed-in user, shown as a badge in the sidebar. */
+/**
+ * The work waiting for the signed-in user: the bell's list and the approvals badge in the sidebar.
+ */
 export const useInboxStore = defineStore('inbox', {
-    state: () => ({ count: 0 }),
+    state: () => ({ items: [], total: 0, count: 0, loaded: false }),
     actions: {
         async refresh() {
             try {
-                this.count = (await http.get('/api/approvals/inbox/count')).data.data.count;
+                const { data } = await http.get('/api/notifications');
+                this.items = data.data.items;
+                this.total = data.data.total;
+                this.count = this.items.find((item) => item.key === 'approvals')?.count ?? 0;
+                this.loaded = true;
             } catch {
-                // The badge is a convenience; a failed refresh leaves the last count.
+                // A failed refresh keeps the last known list.
             }
         },
     },

@@ -115,7 +115,7 @@ onMounted(async () => {
                 <template #[`item.return_no`]="{ item }"><span class="text-mono font-weight-medium">{{ item.return_no }}</span></template>
                 <template #[`item.store`]="{ item }">{{ item.store?.name }}</template>
                 <template #[`item.status`]="{ item }"><v-chip :color="statusColor[item.status]" size="small" variant="tonal">{{ item.status_label }}</v-chip></template>
-                <template #[`item.received_at`]="{ item }">{{ timeAgo(item.received_at) }}<div class="text-caption text-medium-emphasis">{{ item.received_by?.name }}</div></template>
+                <template #[`item.received_at`]="{ item }">{{ timeAgo(item.received_at) }}<div class="text-body-small text-medium-emphasis">{{ item.received_by?.name }}</div></template>
                 <template #[`item.actions`]="{ item }">
                     <v-btn v-if="item.status === 'awaiting_disposition' && auth.can('returns.receive')" size="small" color="primary" @click="openDecide(item)">Decide</v-btn>
                     <v-btn v-else size="small" variant="text" @click="openDecide(item)">View</v-btn>
@@ -130,7 +130,7 @@ onMounted(async () => {
                 <v-col cols="12" sm="6"><v-select v-model="form.warehouse_id" :items="warehouses" item-value="id" :item-title="(w) => `${w.code} · ${w.name}`" label="Into warehouse" :error-messages="errors.warehouse_id" /></v-col>
             </v-row>
             <div class="d-flex align-center mb-2">
-                <span class="text-subtitle-2 font-weight-bold text-primary">Items</span>
+                <span class="text-title-small font-weight-bold text-primary">Items</span>
                 <v-spacer />
                 <v-btn size="small" variant="tonal" color="primary" :prepend-icon="mdiPlus" @click="form.lines.push({ sku_id: null, quantity: '', condition_note: '' })">Add item</v-btn>
             </div>
@@ -156,7 +156,7 @@ onMounted(async () => {
                 <thead><tr><th>SKU</th><th class="text-end">Qty</th><th>Condition</th><th style="width: 200px">What happens</th></tr></thead>
                 <tbody>
                     <tr v-for="line in deciding.lines" :key="line.id">
-                        <td><div class="text-mono">{{ line.sku.code }}</div><div class="text-caption text-medium-emphasis">{{ line.sku.description }}</div></td>
+                        <td><div class="text-mono">{{ line.sku.code }}</div><div class="text-body-small text-medium-emphasis">{{ line.sku.description }}</div></td>
                         <td class="text-end">{{ formatDecimal(line.quantity) }}</td>
                         <td>{{ line.condition_note || '—' }}</td>
                         <td>

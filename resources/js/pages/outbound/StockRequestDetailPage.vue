@@ -212,10 +212,10 @@ onMounted(load);
         <v-card class="mb-4 pa-4">
             <div class="d-flex flex-wrap ga-6">
                 <div v-for="(step, index) in steps" :key="step.title" class="d-flex align-center ga-3">
-                    <v-avatar :color="step.when ? 'primary' : 'grey-lighten-2'" size="28" class="text-caption font-weight-bold">{{ index + 1 }}</v-avatar>
+                    <v-avatar :color="step.when ? 'primary' : 'grey-lighten-2'" size="28" class="text-body-small font-weight-bold">{{ index + 1 }}</v-avatar>
                     <div>
                         <div class="font-weight-medium" :class="step.when ? 'text-primary' : 'text-medium-emphasis'">{{ step.title }}</div>
-                        <div v-if="step.when" class="text-caption text-medium-emphasis">{{ formatDateTime(step.when) }}</div>
+                        <div v-if="step.when" class="text-body-small text-medium-emphasis">{{ formatDateTime(step.when) }}</div>
                     </div>
                 </div>
             </div>
@@ -224,16 +224,16 @@ onMounted(load);
         <v-row>
             <v-col cols="12" lg="8">
                 <v-card class="mb-4">
-                    <v-card-item><v-card-title class="text-subtitle-1 font-weight-bold text-primary">Items</v-card-title></v-card-item>
+                    <v-card-item><v-card-title class="text-title-medium font-weight-bold text-primary">Items</v-card-title></v-card-item>
                     <v-table density="comfortable">
                         <thead><tr><th>SKU</th><th class="text-end">Requested</th><th class="text-end">Allocated</th><th class="text-end">Picked</th><th class="text-end">Packed</th></tr></thead>
                         <tbody>
                             <tr v-for="line in request.lines" :key="line.id">
-                                <td><div class="text-mono">{{ line.sku.code }}</div><div class="text-caption text-medium-emphasis">{{ line.sku.description }}</div></td>
+                                <td><div class="text-mono">{{ line.sku.code }}</div><div class="text-body-small text-medium-emphasis">{{ line.sku.description }}</div></td>
                                 <td class="text-end">{{ formatDecimal(line.quantity) }}</td>
                                 <td class="text-end" :class="request.allocated_at && Number(line.allocated_quantity) < Number(line.quantity) ? 'text-warning font-weight-bold' : ''">
                                     {{ request.allocated_at ? formatDecimal(line.allocated_quantity) : '—' }}
-                                    <div v-if="request.allocated_at && Number(line.allocated_quantity) < Number(line.quantity)" class="text-caption">short {{ formatDecimal(Number(line.quantity) - Number(line.allocated_quantity)) }}</div>
+                                    <div v-if="request.allocated_at && Number(line.allocated_quantity) < Number(line.quantity)" class="text-body-small">short {{ formatDecimal(Number(line.quantity) - Number(line.allocated_quantity)) }}</div>
                                 </td>
                                 <td class="text-end">{{ formatDecimal(line.picked_quantity) }}</td>
                                 <td class="text-end">{{ formatDecimal(line.packed_quantity) }}</td>
@@ -244,7 +244,7 @@ onMounted(load);
 
                 <v-card v-if="['allocated', 'picking'].includes(request.status) || picks.some((p) => p.done)" class="mb-4">
                     <v-card-item>
-                        <v-card-title class="text-subtitle-1 font-weight-bold text-primary">Pick list</v-card-title>
+                        <v-card-title class="text-title-medium font-weight-bold text-primary">Pick list</v-card-title>
                         <v-card-subtitle>In bin order. Scan the bin and the item for each pick.</v-card-subtitle>
                     </v-card-item>
                     <v-list density="comfortable" class="py-0">
@@ -264,7 +264,7 @@ onMounted(load);
 
                 <v-card v-if="request.status === 'picked' || request.packages.length" class="mb-4">
                     <v-card-item>
-                        <v-card-title class="text-subtitle-1 font-weight-bold text-primary">Packages</v-card-title>
+                        <v-card-title class="text-title-medium font-weight-bold text-primary">Packages</v-card-title>
                         <v-card-subtitle v-if="toPack.length">{{ toPack.length }} item{{ toPack.length === 1 ? '' : 's' }} still to pack</v-card-subtitle>
                         <template #append>
                             <v-btn v-if="request.status === 'picked' && toPack.length && auth.can('packing.perform')" color="primary" :prepend-icon="mdiPackageVariantClosed" @click="startPack">Pack a box</v-btn>
@@ -293,7 +293,7 @@ onMounted(load);
                 </v-card>
 
                 <v-card v-if="request.status === 'packed' && auth.can('dispatch.perform')" class="mb-4">
-                    <v-card-item><v-card-title class="text-subtitle-1 font-weight-bold text-primary">Dispatch</v-card-title></v-card-item>
+                    <v-card-item><v-card-title class="text-title-medium font-weight-bold text-primary">Dispatch</v-card-title></v-card-item>
                     <v-card-text>
                         <v-row dense>
                             <v-col cols="12" sm="4"><v-text-field v-model="dispatchForm.driver_name" label="Driver" /></v-col>
@@ -306,7 +306,7 @@ onMounted(load);
 
                 <v-card v-if="request.dispatch" class="mb-4">
                     <v-card-item>
-                        <v-card-title class="text-subtitle-1 font-weight-bold text-primary">{{ request.dispatch.dispatch_no }}</v-card-title>
+                        <v-card-title class="text-title-medium font-weight-bold text-primary">{{ request.dispatch.dispatch_no }}</v-card-title>
                         <v-card-subtitle>Released {{ formatDateTime(request.dispatch.dispatched_at) }} by {{ request.dispatch.dispatched_by?.name }}</v-card-subtitle>
                     </v-card-item>
                     <v-card-text>Driver {{ request.dispatch.driver_name }} · {{ request.dispatch.vehicle_plate }}<template v-if="request.dispatch.helper_name"> · helper {{ request.dispatch.helper_name }}</template></v-card-text>
@@ -332,7 +332,7 @@ onMounted(load);
 
         <FormDialog v-model="packOpen" title="Pack a box" subtitle="How many of each item go in this box." :saving="saving" submit-text="Seal package" @submit="confirmPack">
             <v-row v-for="row in toPack" :key="row.line.id" dense align="center">
-                <v-col cols="8"><div class="text-mono">{{ row.line.sku.code }}</div><div class="text-caption text-medium-emphasis">{{ formatDecimal(row.remaining) }} to pack</div></v-col>
+                <v-col cols="8"><div class="text-mono">{{ row.line.sku.code }}</div><div class="text-body-small text-medium-emphasis">{{ formatDecimal(row.remaining) }} to pack</div></v-col>
                 <v-col cols="4"><v-text-field v-model="packQuantities[row.line.sku.id]" type="number" min="0" density="compact" hide-details /></v-col>
             </v-row>
         </FormDialog>
@@ -347,7 +347,7 @@ onMounted(load);
 
         <FormDialog v-model="receiveOpen" :title="`Confirm ${receiving?.package_no ?? ''}`" subtitle="Enter what actually arrived. Note any damage or difference." :saving="saving" submit-text="Confirm receipt" @submit="confirmReceive">
             <v-row v-for="item in receiving?.items ?? []" :key="item.id" dense align="center">
-                <v-col cols="8"><span class="text-mono">{{ item.sku.code }}</span> <span class="text-caption text-medium-emphasis">sent {{ formatDecimal(item.quantity) }}</span></v-col>
+                <v-col cols="8"><span class="text-mono">{{ item.sku.code }}</span> <span class="text-body-small text-medium-emphasis">sent {{ formatDecimal(item.quantity) }}</span></v-col>
                 <v-col cols="4"><v-text-field v-model="received[item.id]" type="number" min="0" density="compact" hide-details /></v-col>
             </v-row>
             <v-text-field v-model="receiveNote" label="Note (optional)" class="mt-3" :prepend-inner-icon="mdiCheckDecagramOutline" />

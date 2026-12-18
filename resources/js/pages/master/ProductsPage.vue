@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import { mdiMagnify, mdiPackageVariantClosedPlus, mdiPencilOutline, mdiPlus } from '@mdi/js';
 import PageHeader from '../../components/PageHeader.vue';
 import FormDialog from '../../components/FormDialog.vue';
@@ -29,7 +30,8 @@ const products = ref([]);
 const total = ref(0);
 const loading = ref(false);
 const units = ref([]);
-const search = ref('');
+// Search results in the top bar open this page already filtered (?search=SKU-CODE).
+const search = ref(useRoute().query.search ?? '');
 const page = ref(1);
 const itemsPerPage = ref(25);
 const expanded = ref([]);
@@ -114,7 +116,7 @@ onMounted(async () => {
                 <template #[`item.name`]="{ item }">
                     <div class="py-2">
                         <div class="font-weight-medium">{{ item.name }}</div>
-                        <div class="text-caption text-medium-emphasis text-mono">{{ item.code }}</div>
+                        <div class="text-body-small text-medium-emphasis text-mono">{{ item.code }}</div>
                     </div>
                 </template>
                 <template #[`item.skus`]="{ item }">{{ item.skus.length }}</template>

@@ -91,7 +91,7 @@ onMounted(async () => {
             <v-col v-for="card in cards" v-else :key="card.action.value" cols="12" md="6" xl="4">
                 <v-card class="h-100 d-flex flex-column">
                     <v-card-item class="pa-5 pb-3">
-                        <v-card-title class="text-subtitle-1 font-weight-bold text-primary">{{ card.action.label }}</v-card-title>
+                        <v-card-title class="text-title-medium font-weight-bold text-primary">{{ card.action.label }}</v-card-title>
                         <v-card-subtitle v-if="card.rule">{{ card.rule.name }}</v-card-subtitle>
                         <template #append>
                             <div class="d-flex ga-1">
@@ -108,7 +108,7 @@ onMounted(async () => {
                     </v-card-item>
 
                     <v-card-text v-if="card.rule" class="px-5 flex-grow-1">
-                        <div class="d-flex align-center ga-2 text-body-2 mb-4">
+                        <div class="d-flex align-center ga-2 text-body-medium mb-4">
                             <v-icon :icon="mdiTrendingUp" size="18" color="secondary" />
                             {{ autoApproveText(card.rule) }}
                         </div>
@@ -122,7 +122,7 @@ onMounted(async () => {
                                 fill-dot
                             >
                                 <div class="font-weight-medium">{{ step.sequence }}. {{ step.role_name }}</div>
-                                <div v-if="step.sla_minutes" class="d-flex align-center ga-1 text-caption text-medium-emphasis">
+                                <div v-if="step.sla_minutes" class="d-flex align-center ga-1 text-body-small text-medium-emphasis">
                                     <v-icon :icon="mdiClockOutline" size="14" />
                                     Within {{ formatMinutes(step.sla_minutes) }}<template v-if="step.escalate_to_role_name">, then {{ step.escalate_to_role_name }}</template>
                                 </div>
@@ -130,13 +130,13 @@ onMounted(async () => {
                         </v-timeline>
                     </v-card-text>
 
-                    <v-card-text v-else class="px-5 flex-grow-1 text-body-2 text-medium-emphasis">
+                    <v-card-text v-else class="px-5 flex-grow-1 text-body-medium text-medium-emphasis">
                         No rule yet, so {{ card.action.label.toLowerCase() }} is refused. Set one up to choose who approves it.
                     </v-card-text>
 
                     <v-divider />
                     <v-card-actions class="px-5">
-                        <span v-if="card.rule" class="text-caption text-medium-emphasis">Changed {{ timeAgo(card.rule.updated_at) }}</span>
+                        <span v-if="card.rule" class="text-body-small text-medium-emphasis">Changed {{ timeAgo(card.rule.updated_at) }}</span>
                         <v-spacer />
                         <v-btn
                             v-if="canManage"

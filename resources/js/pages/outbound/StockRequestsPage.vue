@@ -116,7 +116,7 @@ onMounted(async () => {
                 <template #[`item.store`]="{ item }">{{ item.store?.name }}</template>
                 <template #[`item.needed_by`]="{ item }">{{ item.needed_by || '—' }}</template>
                 <template #[`item.status`]="{ item }"><v-chip :color="stockRequestStatusColor[item.status]" size="small" variant="tonal">{{ item.status_label }}</v-chip></template>
-                <template #[`item.created_at`]="{ item }">{{ timeAgo(item.created_at) }}<div class="text-caption text-medium-emphasis">{{ item.requested_by?.name }}</div></template>
+                <template #[`item.created_at`]="{ item }">{{ timeAgo(item.created_at) }}<div class="text-body-small text-medium-emphasis">{{ item.requested_by?.name }}</div></template>
                 <template #no-data><v-empty-state title="No stock requests" class="py-10" /></template>
             </v-data-table-server>
         </v-card>
@@ -128,7 +128,7 @@ onMounted(async () => {
                 <v-col cols="12" sm="6"><v-text-field v-model="form.needed_by" type="date" label="Needed by (optional)" :error-messages="errors.needed_by" /></v-col>
             </v-row>
             <div class="d-flex align-center mb-2">
-                <span class="text-subtitle-2 font-weight-bold text-primary">Items</span>
+                <span class="text-title-small font-weight-bold text-primary">Items</span>
                 <v-spacer />
                 <v-btn size="small" variant="tonal" color="primary" :prepend-icon="mdiPlus" @click="form.lines.push({ sku_id: null, quantity: '' })">Add item</v-btn>
             </div>

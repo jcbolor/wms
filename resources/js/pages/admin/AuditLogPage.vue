@@ -158,7 +158,7 @@ onMounted(async () => {
                 <template #[`item.created_at`]="{ item }">
                     <div class="py-2">
                         <div class="font-weight-medium">{{ timeAgo(item.created_at) }}</div>
-                        <div class="text-caption text-medium-emphasis">{{ formatDateTime(item.created_at) }}</div>
+                        <div class="text-body-small text-medium-emphasis">{{ formatDateTime(item.created_at) }}</div>
                     </div>
                 </template>
 
@@ -194,7 +194,7 @@ onMounted(async () => {
                                     </tr>
                                 </tbody>
                             </v-table>
-                            <div class="text-caption text-medium-emphasis">
+                            <div class="text-body-small text-medium-emphasis">
                                 From {{ item.ip_address || 'unknown address' }}<template v-if="item.user_agent"> · {{ item.user_agent }}</template>
                             </div>
                         </td>

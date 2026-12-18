@@ -111,15 +111,15 @@ onMounted(loadInbox);
                 <v-col v-for="approval in waiting" :key="approval.id" cols="12" md="6" xl="4">
                     <v-card class="h-100 d-flex flex-column">
                         <v-card-item>
-                            <v-card-title class="text-subtitle-1 font-weight-bold text-primary">{{ approval.action_label }}</v-card-title>
+                            <v-card-title class="text-title-medium font-weight-bold text-primary">{{ approval.action_label }}</v-card-title>
                             <v-card-subtitle>Step {{ approval.current_step }} of {{ approval.steps.length }} · raised by {{ approval.requested_by?.name }} {{ timeAgo(approval.created_at) }}</v-card-subtitle>
                             <template #append>
                                 <v-chip v-if="approval.overdue" color="error" size="small" variant="tonal">Overdue</v-chip>
                             </template>
                         </v-card-item>
                         <v-card-text class="flex-grow-1">
-                            <p class="text-body-1 mb-2">{{ approval.summary }}</p>
-                            <p class="text-caption text-medium-emphasis">Quantity {{ formatDecimal(approval.quantity) }} · rule v{{ approval.rule_version }}</p>
+                            <p class="text-body-large mb-2">{{ approval.summary }}</p>
+                            <p class="text-body-small text-medium-emphasis">Quantity {{ formatDecimal(approval.quantity) }} · rule v{{ approval.rule_version }}</p>
                         </v-card-text>
                         <v-card-actions class="px-4 pb-4">
                             <v-btn v-if="approvableRoute(approval)" variant="text" :append-icon="mdiOpenInNew" :to="approvableRoute(approval)">Open</v-btn>
@@ -147,7 +147,7 @@ onMounted(loadInbox);
                 @update:options="loadHistory"
             >
                 <template #[`item.status`]="{ item }"><v-chip :color="statusColor[item.status]" size="small" variant="tonal">{{ item.status_label }}</v-chip></template>
-                <template #[`item.created_at`]="{ item }">{{ timeAgo(item.created_at) }}<div class="text-caption text-medium-emphasis">{{ item.requested_by?.name }}</div></template>
+                <template #[`item.created_at`]="{ item }">{{ timeAgo(item.created_at) }}<div class="text-body-small text-medium-emphasis">{{ item.requested_by?.name }}</div></template>
                 <template #expanded-row="{ columns, item }">
                     <tr><td :colspan="columns.length" class="bg-surface-variant pa-4"><ApprovalCard :approval="item" /></td></tr>
                 </template>

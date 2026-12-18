@@ -4,6 +4,7 @@ use App\Enums\Permission;
 use App\Http\Controllers\Api\ApprovalController;
 use App\Http\Controllers\Api\ApprovalRuleController;
 use App\Http\Controllers\Api\AuditLogController;
+use App\Http\Controllers\Api\CalendarController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\ImportController;
 use App\Http\Controllers\Api\Inbound\PutawayController;
@@ -17,12 +18,14 @@ use App\Http\Controllers\Api\MasterData\ProductController;
 use App\Http\Controllers\Api\MasterData\SkuController;
 use App\Http\Controllers\Api\MasterData\SkuLookupController;
 use App\Http\Controllers\Api\MasterData\WarehouseController;
+use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\Outbound\StockRequestController;
 use App\Http\Controllers\Api\PermissionController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\Returns\StockReturnController;
 use App\Http\Controllers\Api\RoleController;
 use App\Http\Controllers\Api\ScanController;
+use App\Http\Controllers\Api\SearchController;
 use App\Http\Controllers\Api\Settings\AdjustmentReasonController;
 use App\Http\Controllers\Api\Settings\RetailStoreController;
 use App\Http\Controllers\Api\Settings\SettingsController;
@@ -167,4 +170,9 @@ Route::middleware(['auth:sanctum', 'customer'])->group(function () {
     Route::get('/reports/stock-on-hand', [ReportController::class, 'stockOnHand'])->name('reports.stock-on-hand');
     Route::get('/reports/movements', [ReportController::class, 'movements'])->name('reports.movements');
     Route::get('/reports/discrepancies', [ReportController::class, 'discrepancies'])->name('reports.discrepancies');
+
+    // Top bar
+    Route::get('/search', SearchController::class)->middleware('throttle:120,1')->name('search');
+    Route::get('/notifications', NotificationController::class)->name('notifications');
+    Route::get('/calendar', CalendarController::class)->name('calendar');
 });

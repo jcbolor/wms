@@ -8,13 +8,55 @@
     text-transform: none;
 }
 
-/* Navigation on the dark-blue drawer: a soft white highlight for the current page. */
+/* Sidebar: the current page is a yellow pill with dark blue text. */
+.app-nav .v-list-item {
+    margin-bottom: 2px;
+    opacity: 0.88;
+}
+
+.app-nav .v-list-item:hover {
+    opacity: 1;
+}
+
 .app-nav .v-list-item--active {
-    background: rgba(255, 255, 255, 0.14);
+    background: rgb(var(--v-theme-highlight));
+    color: rgb(var(--v-theme-on-highlight)) !important;
+    font-weight: 600;
+    opacity: 1;
 }
 
 .app-nav .v-list-item--active > .v-list-item__overlay {
-    opacity: 0;
+    opacity: 0 !important;
+}
+
+/* Top bar: a soft divider instead of a hard border, round icon buttons. */
+.app-topbar {
+    border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity)) !important;
+}
+
+.topbar-icon {
+    border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+
+.theme-switch {
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 999px;
+    border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+
+.global-search .v-field {
+    background: rgb(var(--v-theme-background)) !important;
+}
+
+.search-kbd {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.75rem;
+    padding: 1px 7px;
+    border-radius: 6px;
+    border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+    opacity: 0.6;
 }
 
 .text-mono {

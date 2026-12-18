@@ -120,7 +120,7 @@ async function remove() {
     <v-dialog v-model="open" max-width="760" :fullscreen="xs" persistent>
         <v-card :rounded="xs ? 0 : 'lg'">
             <v-card-item class="pa-6 pb-2">
-                <v-card-title class="text-h6 font-weight-bold text-primary">{{ action?.label }}</v-card-title>
+                <v-card-title class="text-title-large font-weight-bold text-primary">{{ action?.label }}</v-card-title>
                 <v-card-subtitle>
                     {{ editing ? `Saving creates version ${rule.version + 1}. Requests already decided keep their version.` : 'Set who approves this action.' }}
                 </v-card-subtitle>
@@ -140,8 +140,8 @@ async function remove() {
                         </v-col>
                     </v-row>
 
-                    <div class="text-subtitle-2 font-weight-bold text-primary mb-1">Automatic approval</div>
-                    <p class="text-body-2 text-medium-emphasis mb-4">
+                    <div class="text-title-small font-weight-bold text-primary mb-1">Automatic approval</div>
+                    <p class="text-body-medium text-medium-emphasis mb-4">
                         Approve without anyone signing off when the action is within every limit you set.
                         Leave both empty to always require approval.
                     </p>
@@ -169,20 +169,20 @@ async function remove() {
                     </v-row>
 
                     <div class="d-flex align-center mt-2 mb-1">
-                        <div class="text-subtitle-2 font-weight-bold text-primary">Approval steps</div>
+                        <div class="text-title-small font-weight-bold text-primary">Approval steps</div>
                         <v-spacer />
                         <v-btn variant="tonal" color="primary" size="small" :prepend-icon="mdiPlus" :disabled="form.steps.length >= 10" @click="addStep">
                             Add step
                         </v-btn>
                     </div>
-                    <p class="text-body-2 text-medium-emphasis mb-4">
+                    <p class="text-body-medium text-medium-emphasis mb-4">
                         Steps run in order. Nobody can approve their own request, or two steps of the same request.
                     </p>
                     <v-alert v-if="errors.steps" type="error" variant="tonal" density="compact" class="mb-4">{{ errors.steps[0] }}</v-alert>
 
                     <v-sheet v-for="(step, index) in form.steps" :key="index" border rounded="lg" class="pa-4 mb-3">
                         <div class="d-flex align-center mb-3">
-                            <v-avatar color="primary" size="28" class="text-caption font-weight-bold mr-3">{{ index + 1 }}</v-avatar>
+                            <v-avatar color="primary" size="28" class="text-body-small font-weight-bold mr-3">{{ index + 1 }}</v-avatar>
                             <span class="font-weight-medium">Step {{ index + 1 }}</span>
                             <v-spacer />
                             <v-btn :icon="mdiArrowUp" variant="text" size="small" :disabled="index === 0" @click="moveStep(index, -1)" />

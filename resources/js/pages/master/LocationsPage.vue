@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import { mdiMagnify, mdiPencilOutline, mdiPlus, mdiWarehouse } from '@mdi/js';
 import PageHeader from '../../components/PageHeader.vue';
 import FormDialog from '../../components/FormDialog.vue';
@@ -20,7 +21,9 @@ const warehouse = computed(() => warehouses.value.find((item) => item.id === war
 const locations = ref([]);
 const total = ref(0);
 const loading = ref(false);
-const search = ref('');
+// Search results in the top bar open this page on the bin's warehouse (?warehouse=1&search=A-01-01).
+const route = useRoute();
+const search = ref(route.query.search ?? '');
 const kind = ref(null);
 const page = ref(1);
 const itemsPerPage = ref(50);
@@ -94,7 +97,7 @@ async function saveLocation() {
     }
 }
 
-onMounted(() => loadWarehouses());
+onMounted(() => loadWarehouses(route.query.warehouse ? Number(route.query.warehouse) : null));
 </script>
 
 <template>
@@ -111,7 +114,7 @@ onMounted(() => loadWarehouses());
             <v-chip-group v-model="warehouseId" mandatory selected-class="bg-primary text-white" class="mb-4">
                 <v-chip v-for="item in warehouses" :key="item.id" :value="item.id" size="large" variant="outlined" filter>
                     {{ item.code }} · {{ item.name }}
-                    <span class="ml-2 text-caption" style="opacity: 0.7">{{ item.bins_count }} bins</span>
+                    <span class="ml-2 text-body-small" style="opacity: 0.7">{{ item.bins_count }} bins</span>
                 </v-chip>
             </v-chip-group>
 

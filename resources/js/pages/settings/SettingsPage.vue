@@ -52,7 +52,7 @@ onMounted(async () => Object.assign(settings, (await http.get('/api/settings')).
                 <v-tabs-window-item value="general" class="pa-6">
                     <v-row>
                         <v-col cols="12" md="6">
-                            <div class="text-subtitle-2 font-weight-bold text-primary mb-3">Picking and receiving</div>
+                            <div class="text-title-small font-weight-bold text-primary mb-3">Picking and receiving</div>
                             <v-select
                                 v-model="settings.allocation_strategy"
                                 :items="[{ value: 'fifo', title: 'Oldest stock first (FIFO)' }, { value: 'fefo', title: 'Earliest expiry first (FEFO)' }]"
@@ -73,7 +73,7 @@ onMounted(async () => Object.assign(settings, (await http.get('/api/settings')).
                             <v-switch v-model="settings.require_pack_verification" label="A second person verifies packed contents" hide-details />
                         </v-col>
                         <v-col cols="12" md="6">
-                            <div class="text-subtitle-2 font-weight-bold text-primary mb-3">Document numbers</div>
+                            <div class="text-title-small font-weight-bold text-primary mb-3">Document numbers</div>
                             <v-row dense>
                                 <v-col v-for="(label, type) in prefixLabels" :key="type" cols="6">
                                     <v-text-field

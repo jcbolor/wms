@@ -94,7 +94,7 @@ async function confirm() {
             <v-col v-for="item in items" :key="`${item.location_id}-${item.sku_id}-${item.lot_id}-${item.status}`" cols="12" md="6" xl="4">
                 <v-card class="h-100">
                     <v-card-item>
-                        <v-card-title class="text-mono text-subtitle-1 font-weight-bold">{{ item.sku_code }}</v-card-title>
+                        <v-card-title class="text-mono text-title-medium font-weight-bold">{{ item.sku_code }}</v-card-title>
                         <v-card-subtitle>{{ item.sku_description }}<template v-if="item.lot_no"> · lot {{ item.lot_no }}</template></v-card-subtitle>
                         <template #append>
                             <v-chip :color="item.status === 'available' ? 'success' : 'warning'" size="small" variant="tonal">{{ item.status_label }}</v-chip>
@@ -102,11 +102,11 @@ async function confirm() {
                     </v-card-item>
                     <v-card-text class="d-flex align-end justify-space-between">
                         <div>
-                            <div class="text-h5 font-weight-bold text-primary">{{ formatDecimal(item.quantity) }} <span class="text-body-2">{{ item.unit }}</span></div>
-                            <div class="text-caption text-medium-emphasis">On {{ item.location_code }} {{ timeAgo(item.waiting_since) }}</div>
+                            <div class="text-headline-small font-weight-bold text-primary">{{ formatDecimal(item.quantity) }} <span class="text-body-medium">{{ item.unit }}</span></div>
+                            <div class="text-body-small text-medium-emphasis">On {{ item.location_code }} {{ timeAgo(item.waiting_since) }}</div>
                         </div>
                         <v-btn v-if="item.status === 'available'" color="primary" :prepend-icon="mdiTrayArrowDown" @click="start(item)">Put away</v-btn>
-                        <span v-else class="text-caption text-medium-emphasis" style="max-width: 160px">Release from quarantine with a status change first.</span>
+                        <span v-else class="text-body-small text-medium-emphasis" style="max-width: 160px">Release from quarantine with a status change first.</span>
                     </v-card-text>
                 </v-card>
             </v-col>

@@ -19,7 +19,7 @@ const formId = `form-${Math.random().toString(36).slice(2)}`;
     <v-dialog v-model="open" :max-width="width" :fullscreen="xs" persistent>
         <v-card :rounded="xs ? 0 : 'lg'">
             <v-card-item class="pa-6 pb-2">
-                <v-card-title class="text-h6 font-weight-bold text-primary">{{ title }}</v-card-title>
+                <v-card-title class="text-title-large font-weight-bold text-primary">{{ title }}</v-card-title>
                 <v-card-subtitle v-if="subtitle" style="white-space: normal">{{ subtitle }}</v-card-subtitle>
                 <template #append>
                     <v-btn :icon="mdiClose" variant="text" size="small" @click="open = false" />
