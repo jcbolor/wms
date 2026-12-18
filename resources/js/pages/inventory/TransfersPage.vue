@@ -167,7 +167,7 @@ async function cancel(transfer) {
                     <div class="text-mono">{{ item.sku.code }}</div>
                     <div class="text-body-small text-medium-emphasis">{{ item.sku.description }}<template v-if="item.lot_no"> · lot {{ item.lot_no }}</template></div>
                 </template>
-                <template #[`item.move`]="{ item }"><span class="text-mono">{{ item.from.code }}</span> → <span class="text-mono">{{ item.to.code }}</span></template>
+                <template #[`item.move`]="{ item }"><span class="text-no-wrap"><span class="text-mono">{{ item.from.code }}</span> → <span class="text-mono">{{ item.to.code }}</span></span></template>
                 <template #[`item.quantity`]="{ item }">{{ formatDecimal(item.quantity) }}</template>
                 <template #[`item.status`]="{ item }"><v-chip :color="requestStatusColor[item.status]" size="small" variant="tonal">{{ item.status_label }}</v-chip></template>
                 <template #[`item.created_at`]="{ item }">{{ timeAgo(item.created_at) }}<div class="text-body-small text-medium-emphasis">{{ item.requested_by?.name }}</div></template>

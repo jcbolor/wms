@@ -68,4 +68,6 @@
 .text-mono {
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 0.8125rem;
+    /* Codes such as SMP-EYE-01-BLK stay on one line instead of breaking at each hyphen. */
+    white-space: nowrap;
 }
