@@ -3,6 +3,7 @@ import { computed, watch } from 'vue';
 import { mdiDeleteOutline, mdiPlus } from '@mdi/js';
 import FormDialog from '../FormDialog.vue';
 import { useForm } from '../../composables/useForm';
+import SuggestField from '../SuggestField.vue';
 
 const props = defineProps({
     product: { type: Object, default: null },
@@ -66,8 +67,8 @@ async function save() {
     >
         <v-row dense>
             <v-col cols="12" sm="6"><v-text-field v-model="form.code" label="SKU code" :error-messages="errors.code" autofocus /></v-col>
-            <v-col cols="6" sm="3"><v-text-field v-model="form.color" label="Colour" :error-messages="errors.color" /></v-col>
-            <v-col cols="6" sm="3"><v-text-field v-model="form.size" label="Size" :error-messages="errors.size" /></v-col>
+            <v-col cols="6" sm="3"><SuggestField field="color" v-model="form.color" label="Colour" :error-messages="errors.color" /></v-col>
+            <v-col cols="6" sm="3"><SuggestField field="size" v-model="form.size" label="Size" :error-messages="errors.size" /></v-col>
             <v-col cols="12" sm="6">
                 <v-select v-model="form.base_uom_id" :items="units" item-title="name" item-value="id" label="Base unit" hint="Stock is counted in this unit." persistent-hint :error-messages="errors.base_uom_id" />
             </v-col>

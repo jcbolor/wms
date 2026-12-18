@@ -81,6 +81,7 @@ export default createVuetify({
         VTextarea: { variant: 'outlined', density: 'comfortable', color: 'primary', rows: 2, autoGrow: true },
         VSelect: { variant: 'outlined', density: 'comfortable', color: 'primary' },
         VAutocomplete: { variant: 'outlined', density: 'comfortable', color: 'primary' },
+        VCombobox: { variant: 'outlined', density: 'comfortable', color: 'primary' },
         VSwitch: { color: 'primary', inset: true },
         VCheckbox: { color: 'primary' },
         VChip: { rounded: 'lg' },

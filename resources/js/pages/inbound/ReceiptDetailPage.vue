@@ -12,6 +12,7 @@ import { confirm } from '../../composables/useConfirm';
 import { errorMessage, validationErrors } from '../../lib/errors';
 import { formatDateTime, formatDecimal } from '../../lib/format';
 import { receiptStatusColor } from '../../lib/statuses';
+import SuggestField from '../../components/SuggestField.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -182,7 +183,7 @@ onMounted(load);
                                 <template v-else>
                                     <td><v-text-field v-model="counts[line.id].quantity" type="number" min="0" density="compact" hide-details="auto" :error-messages="errors[`lines.${line.id}.${quantityField}`]" /></td>
                                     <td v-if="showRejects"><v-text-field v-model="counts[line.id].rejected_quantity" type="number" min="0" density="compact" hide-details="auto" :error-messages="errors[`lines.${line.id}.rejected_quantity`]" /></td>
-                                    <td v-if="showRejects"><v-text-field v-model="counts[line.id].reject_reason" density="compact" hide-details="auto" placeholder="e.g. cracked lens" :error-messages="errors[`lines.${line.id}.reject_reason`]" /></td>
+                                    <td v-if="showRejects"><SuggestField field="reject_reason" v-model="counts[line.id].reject_reason" density="compact" hide-details="auto" placeholder="e.g. cracked lens" :error-messages="errors[`lines.${line.id}.reject_reason`]" /></td>
                                 </template>
                             </tr>
                         </tbody>

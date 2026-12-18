@@ -13,6 +13,7 @@ import { confirm } from '../../composables/useConfirm';
 import { errorMessage } from '../../lib/errors';
 import { formatDate, formatDateTime, formatDecimal, newKey } from '../../lib/format';
 import { stockRequestStatusColor } from '../../lib/statuses';
+import SuggestField from '../../components/SuggestField.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -309,9 +310,9 @@ watch(() => route.params.id, (id) => id && load());
                     <v-card-item><v-card-title class="text-title-medium font-weight-bold text-primary">Dispatch</v-card-title></v-card-item>
                     <v-card-text>
                         <v-row dense>
-                            <v-col cols="12" sm="4"><v-text-field v-model="dispatchForm.driver_name" label="Driver" /></v-col>
-                            <v-col cols="12" sm="4"><v-text-field v-model="dispatchForm.vehicle_plate" label="Vehicle plate" /></v-col>
-                            <v-col cols="12" sm="4"><v-text-field v-model="dispatchForm.helper_name" label="Helper (optional)" /></v-col>
+                            <v-col cols="12" sm="4"><SuggestField field="driver" v-model="dispatchForm.driver_name" label="Driver" /></v-col>
+                            <v-col cols="12" sm="4"><SuggestField field="vehicle_plate" v-model="dispatchForm.vehicle_plate" label="Vehicle plate" /></v-col>
+                            <v-col cols="12" sm="4"><SuggestField field="helper" v-model="dispatchForm.helper_name" label="Helper (optional)" /></v-col>
                         </v-row>
                     </v-card-text>
                     <v-card-actions class="px-4 pb-4"><v-spacer /><v-btn color="primary" variant="flat" :prepend-icon="mdiTruckFastOutline" :loading="saving" @click="release">Release dispatch</v-btn></v-card-actions>

@@ -10,6 +10,7 @@ use App\Models\DocumentSequence;
 use App\Models\Receipt;
 use App\Models\Sku;
 use App\Models\SkuUnit;
+use App\Models\Supplier;
 use App\Rules\StatusList;
 use App\Support\Receiving\ReceivingService;
 use App\Support\Tenancy\CurrentCustomer;
@@ -155,7 +156,7 @@ class ReceiptController extends Controller
         $data = $request->validate([
             'warehouse_id' => ['required', 'integer', Rule::exists('warehouses', 'id')->where('customer_id', $customerId)],
             'reference' => ['nullable', 'string', 'max:100'],
-            'supplier_name' => ['nullable', 'string', 'max:255'],
+            'supplier_id' => ['nullable', 'integer', Rule::exists('suppliers', 'id')->where('customer_id', $customerId)->where('is_active', true)],
             'notes' => ['nullable', 'string', 'max:2000'],
             'lines' => ['required', 'array', 'min:1', 'max:500'],
             'lines.*.sku_id' => ['required', 'integer', Rule::exists('skus', 'id')->where('customer_id', $customerId)],
@@ -186,6 +187,9 @@ class ReceiptController extends Controller
         if ($errors !== []) {
             throw ValidationException::withMessages($errors);
         }
+
+        // The receipt keeps the supplier's name as it was when the goods arrived.
+        $data['supplier_name'] = isset($data['supplier_id']) ? Supplier::query()->findOrFail($data['supplier_id'])->name : null;
 
         return $data;
     }

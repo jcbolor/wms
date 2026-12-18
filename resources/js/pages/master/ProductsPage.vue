@@ -11,6 +11,7 @@ import { useNotifyStore } from '../../stores/notify';
 import { useForm } from '../../composables/useForm';
 import { errorMessage } from '../../lib/errors';
 import { formatDecimal } from '../../lib/format';
+import SuggestField from '../../components/SuggestField.vue';
 
 const auth = useAuthStore();
 const notify = useNotifyStore();
@@ -175,8 +176,8 @@ onMounted(async () => {
             <v-row dense>
                 <v-col cols="12" sm="5"><v-text-field v-model="form.code" label="Product code" :error-messages="errors.code" autofocus /></v-col>
                 <v-col cols="12" sm="7"><v-text-field v-model="form.name" label="Name" :error-messages="errors.name" /></v-col>
-                <v-col cols="12" sm="6"><v-text-field v-model="form.brand" label="Brand" :error-messages="errors.brand" /></v-col>
-                <v-col cols="12" sm="6"><v-text-field v-model="form.category" label="Category" :error-messages="errors.category" /></v-col>
+                <v-col cols="12" sm="6"><SuggestField field="brand" v-model="form.brand" label="Brand" :error-messages="errors.brand" /></v-col>
+                <v-col cols="12" sm="6"><SuggestField field="category" v-model="form.category" label="Category" :error-messages="errors.category" /></v-col>
                 <v-col cols="12"><v-textarea v-model="form.description" label="Description" :error-messages="errors.description" /></v-col>
             </v-row>
             <v-switch v-model="form.is_active" label="Active" hide-details />

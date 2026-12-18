@@ -1,8 +1,9 @@
 <script setup>
-import { computed, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { mdiDeleteOutline, mdiPlus } from '@mdi/js';
 import FormDialog from '../FormDialog.vue';
 import SkuPicker from '../SkuPicker.vue';
+import http from '../../plugins/http';
 import { useForm } from '../../composables/useForm';
 import { useAuthStore } from '../../stores/auth';
 
@@ -12,15 +13,19 @@ const emit = defineEmits(['saved']);
 const auth = useAuthStore();
 const canCost = computed(() => auth.can('costs.view'));
 
-const { form, errors, open: formOpen, saving, edit, submit } = useForm({ warehouse_id: null, reference: '', supplier_name: '', notes: '', lines: [] });
+const { form, errors, open: formOpen, saving, edit, submit } = useForm({ warehouse_id: null, reference: '', supplier_id: null, notes: '', lines: [] });
+
+const suppliers = ref([]);
+const supplierHint = computed(() => (auth.can('settings.manage') ? 'Not listed? Add it under Settings → Suppliers.' : 'Not listed? Ask an administrator to add it.'));
 
 function blankLine() {
     return { sku_id: null, sku: null, uom_id: null, expected_quantity: '', lot_no: '', expiry_date: '', unit_cost: '' };
 }
 
-watch(open, (isOpen) => {
+watch(open, async (isOpen) => {
     if (isOpen) {
         edit();
+        http.get('/api/suppliers').then(({ data }) => (suppliers.value = data.data.filter((supplier) => supplier.is_active)));
         form.warehouse_id = props.warehouseId;
         form.lines = [blankLine()];
     }
@@ -54,7 +59,17 @@ async function save() {
                 <v-select v-model="form.warehouse_id" :items="warehouses" item-value="id" :item-title="(w) => `${w.code} · ${w.name}`" label="Warehouse" :error-messages="errors.warehouse_id" />
             </v-col>
             <v-col cols="12" sm="4"><v-text-field v-model="form.reference" label="PO or delivery reference" :error-messages="errors.reference" /></v-col>
-            <v-col cols="12" sm="4"><v-text-field v-model="form.supplier_name" label="Supplier" :error-messages="errors.supplier_name" /></v-col>
+            <v-col cols="12" sm="4"><v-autocomplete
+                    v-model="form.supplier_id"
+                    :items="suppliers"
+                    item-value="id"
+                    :item-title="(supplier) => `${supplier.name} (${supplier.code})`"
+                    label="Supplier"
+                    :hint="supplierHint"
+                    persistent-hint
+                    clearable
+                    :error-messages="errors.supplier_id"
+                /></v-col>
         </v-row>
 
         <div class="d-flex align-center mb-2">

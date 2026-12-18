@@ -9,6 +9,7 @@ use App\Models\ApprovalRule;
 use App\Models\Customer;
 use App\Models\Role;
 use App\Models\StockBalance;
+use App\Models\Supplier;
 use App\Models\User;
 use App\Support\Approvals\ApprovalWorkflow;
 
@@ -129,4 +130,28 @@ it('refuses costs from someone without the costs permission', function () {
 it('returns 403 to someone who cannot receive', function () {
     $this->actingAs(userWithPermissions([Permission::StockView], $this->customer))
         ->postJson('/api/receipts', [])->assertForbidden();
+});
+
+it('records the chosen supplier and keeps its name on the receipt', function () {
+    $supplier = asCustomer($this->customer, fn () => Supplier::factory()->create(['name' => 'Rudy Project Asia']));
+
+    $receipt = createReceipt([]);
+    $this->actingAs($this->receiver)->putJson("/api/receipts/{$receipt['id']}", [
+        'warehouse_id' => $this->warehouse->id,
+        'supplier_id' => $supplier->id,
+        'lines' => [['sku_id' => $this->sku->id, 'uom_id' => $this->sku->base_uom_id, 'expected_quantity' => 10]],
+    ])->assertOk()->assertJsonPath('data.supplier_id', $supplier->id)->assertJsonPath('data.supplier_name', 'Rudy Project Asia');
+});
+
+it('refuses another company\'s supplier or an inactive one', function () {
+    $foreign = asCustomer(Customer::factory()->create(), fn () => Supplier::factory()->create());
+    $inactive = asCustomer($this->customer, fn () => Supplier::factory()->create(['is_active' => false]));
+
+    foreach ([$foreign, $inactive] as $supplier) {
+        $this->actingAs($this->receiver)->postJson('/api/receipts', [
+            'warehouse_id' => $this->warehouse->id,
+            'supplier_id' => $supplier->id,
+            'lines' => [['sku_id' => $this->sku->id, 'uom_id' => $this->sku->base_uom_id, 'expected_quantity' => 10]],
+        ])->assertUnprocessable()->assertJsonValidationErrors('supplier_id');
+    }
 });

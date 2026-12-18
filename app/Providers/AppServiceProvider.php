@@ -15,6 +15,7 @@ use App\Models\StockRequestLine;
 use App\Models\StockReturn;
 use App\Models\StockTransaction;
 use App\Models\Store;
+use App\Models\Supplier;
 use App\Models\TransferRequest;
 use App\Models\User;
 use App\Models\Warehouse;
@@ -67,6 +68,7 @@ class AppServiceProvider extends ServiceProvider
             'product' => Product::class,
             'sku' => Sku::class,
             'store' => Store::class,
+            'supplier' => Supplier::class,
             'stock_transaction' => StockTransaction::class,
             'receipt' => Receipt::class,
             'transfer_request' => TransferRequest::class,

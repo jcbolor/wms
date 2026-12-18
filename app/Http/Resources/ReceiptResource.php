@@ -31,6 +31,7 @@ class ReceiptResource extends JsonResource
             'receipt_no' => $this->receipt_no,
             'warehouse' => $this->whenLoaded('warehouse', fn () => ['id' => $this->warehouse->id, 'code' => $this->warehouse->code, 'name' => $this->warehouse->name]),
             'reference' => $this->reference,
+            'supplier_id' => $this->supplier_id,
             'supplier_name' => $this->supplier_name,
             'status' => $this->status->value,
             'status_label' => $this->status->label(),

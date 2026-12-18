@@ -29,7 +29,9 @@ use App\Http\Controllers\Api\SearchController;
 use App\Http\Controllers\Api\Settings\AdjustmentReasonController;
 use App\Http\Controllers\Api\Settings\RetailStoreController;
 use App\Http\Controllers\Api\Settings\SettingsController;
+use App\Http\Controllers\Api\Settings\SupplierController;
 use App\Http\Controllers\Api\Settings\UnitController;
+use App\Http\Controllers\Api\SuggestionController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Resources\CurrentUserResource;
@@ -89,11 +91,15 @@ Route::middleware(['auth:sanctum', 'customer'])->group(function () {
     Route::get('/units', [UnitController::class, 'index'])->name('units.index');
     Route::get('/stores', [RetailStoreController::class, 'index'])->name('stores.index');
     Route::get('/adjustment-reasons', [AdjustmentReasonController::class, 'index'])->name('adjustment-reasons.index');
+    Route::get('/suppliers', [SupplierController::class, 'index'])->name('suppliers.index');
+    Route::get('/suggestions/{field}', SuggestionController::class)->middleware('throttle:120,1')->name('suggestions');
     Route::middleware('can:'.Permission::SettingsManage->value)->group(function () {
         Route::post('/units', [UnitController::class, 'store'])->name('units.store');
         Route::put('/units/{unitOfMeasure}', [UnitController::class, 'update'])->name('units.update');
         Route::post('/stores', [RetailStoreController::class, 'store'])->name('stores.store');
         Route::put('/stores/{store}', [RetailStoreController::class, 'update'])->name('stores.update');
+        Route::post('/suppliers', [SupplierController::class, 'store'])->name('suppliers.store');
+        Route::put('/suppliers/{supplier}', [SupplierController::class, 'update'])->name('suppliers.update');
         Route::post('/adjustment-reasons', [AdjustmentReasonController::class, 'store'])->name('adjustment-reasons.store');
         Route::put('/adjustment-reasons/{adjustmentReason}', [AdjustmentReasonController::class, 'update'])->name('adjustment-reasons.update');
         Route::get('/settings', [SettingsController::class, 'show'])->name('settings.show');

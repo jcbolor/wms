@@ -44,6 +44,7 @@ onMounted(async () => Object.assign(settings, (await http.get('/api/settings')).
                 <v-tab value="general">Operations</v-tab>
                 <v-tab value="units">Units of measure</v-tab>
                 <v-tab value="stores">Stores</v-tab>
+                <v-tab value="suppliers">Suppliers</v-tab>
                 <v-tab value="reasons">Adjustment reasons</v-tab>
             </v-tabs>
             <v-divider />
@@ -108,6 +109,21 @@ onMounted(async () => Object.assign(settings, (await http.get('/api/settings')).
                             { key: 'address', label: 'Address', column: false },
                             { key: 'contact_name', label: 'Contact person' },
                             { key: 'contact_phone', label: 'Contact phone', column: false },
+                            { key: 'is_active', label: 'Active', type: 'switch' },
+                        ]"
+                    />
+                </v-tabs-window-item>
+
+                <v-tabs-window-item value="suppliers" class="pa-6">
+                    <SimpleListEditor
+                        endpoint="/api/suppliers"
+                        noun="supplier"
+                        :fields="[
+                            { key: 'code', label: 'Code' },
+                            { key: 'name', label: 'Name' },
+                            { key: 'contact_name', label: 'Contact person' },
+                            { key: 'contact_phone', label: 'Contact phone', column: false },
+                            { key: 'contact_email', label: 'Contact email', column: false },
                             { key: 'is_active', label: 'Active', type: 'switch' },
                         ]"
                     />

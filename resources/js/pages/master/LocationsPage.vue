@@ -9,6 +9,7 @@ import { useAuthStore } from '../../stores/auth';
 import { useNotifyStore } from '../../stores/notify';
 import { useForm } from '../../composables/useForm';
 import { errorMessage } from '../../lib/errors';
+import SuggestField from '../../components/SuggestField.vue';
 
 const auth = useAuthStore();
 const notify = useNotifyStore();
@@ -165,7 +166,7 @@ onMounted(() => loadWarehouses(route.query.warehouse ? Number(route.query.wareho
         <FormDialog v-model="locationForm.open.value" :title="locationForm.editing.value ? 'Edit location' : 'Add location'" :subtitle="warehouse?.name" :saving="locationForm.saving.value" @submit="saveLocation">
             <v-row dense>
                 <v-col cols="12" sm="6"><v-text-field v-model="locationForm.form.code" label="Code" hint="As printed on the bin label, e.g. A-01-02" persistent-hint :error-messages="locationForm.errors.value.code" autofocus /></v-col>
-                <v-col cols="12" sm="6"><v-text-field v-model="locationForm.form.zone" label="Zone" :error-messages="locationForm.errors.value.zone" /></v-col>
+                <v-col cols="12" sm="6"><SuggestField field="zone" v-model="locationForm.form.zone" label="Zone" :error-messages="locationForm.errors.value.zone" /></v-col>
                 <v-col cols="12"><v-select v-model="locationForm.form.kind" :items="kinds" label="Type" :error-messages="locationForm.errors.value.kind" /></v-col>
             </v-row>
             <v-alert v-if="locationForm.errors.value.location" type="error" variant="tonal" density="compact" class="mb-2">{{ locationForm.errors.value.location[0] }}</v-alert>

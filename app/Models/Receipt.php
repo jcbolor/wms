@@ -17,7 +17,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['warehouse_id', 'receipt_no', 'reference', 'supplier_name', 'status', 'notes'])]
+#[Fillable(['warehouse_id', 'receipt_no', 'reference', 'supplier_id', 'supplier_name', 'status', 'notes'])]
 class Receipt extends Model implements Approvable
 {
     /** @use HasFactory<ReceiptFactory> */
@@ -44,6 +44,14 @@ class Receipt extends Model implements Approvable
     public function lines(): HasMany
     {
         return $this->hasMany(ReceiptLine::class)->orderBy('id');
+    }
+
+    /**
+     * @return BelongsTo<Supplier, $this>
+     */
+    public function supplier(): BelongsTo
+    {
+        return $this->belongsTo(Supplier::class);
     }
 
     /**
