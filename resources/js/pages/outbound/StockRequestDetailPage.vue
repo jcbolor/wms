@@ -14,7 +14,7 @@ import { errorMessage } from '../../lib/errors';
 import { formatDate, formatDateTime, formatDecimal, newKey } from '../../lib/format';
 import { stockRequestStatusColor } from '../../lib/statuses';
 import SuggestField from '../../components/SuggestField.vue';
-import { barcodeSvg, escapeHtml, printLabels } from '../../lib/labels';
+import { barcodeSvg, escapeHtml, printDocument, printLabels } from '../../lib/labels';
 
 const route = useRoute();
 const router = useRouter();
@@ -191,7 +191,85 @@ function printLabel(pkg) {
         `<div class="code">${escapeHtml(pkg.package_no)}</div>${await barcodeSvg(pkg.package_no)}
          <p class="small"><strong>${escapeHtml(store.name)}</strong></p><p class="small">${escapeHtml(store.address)}</p>
          <p class="small">Request ${escapeHtml(requestNo)} · ${pkg.items.length} item line${pkg.items.length === 1 ? '' : 's'}</p>`,
-    ], { width: '100mm', height: '70mm' }).then((opened) => opened || notify.error('Allow pop-ups for this site to print labels.'));
+    ], { width: '100mm', height: '70mm' }).then(popupBlocked);
+}
+
+const popupBlocked = (opened) => opened || notify.error('Allow pop-ups for this site to print.');
+
+function documentHead(heading, number) {
+    return barcodeSvg(number, { height: 40 }).then((barcode) => `
+        <div class="head">
+            <div><div class="company">${escapeHtml(auth.user?.customer?.name)}</div><h1>${escapeHtml(heading)}</h1></div>
+            <div class="doc">${barcode}<div class="no">${escapeHtml(number)}</div></div>
+        </div>`);
+}
+
+const fact = (label, value) => `<div><div class="label">${escapeHtml(label)}</div>${value}</div>`;
+const printedLine = () => `<div class="printed">Printed ${escapeHtml(formatDateTime(new Date().toISOString()))} by ${escapeHtml(auth.user?.name)}</div>`;
+
+/** A sheet for the picker to carry: every pick in bin order, with a box to tick. */
+function printPickList() {
+    const r = request.value;
+    printDocument(`Pick list ${r.request_no}`, async () => `
+        ${await documentHead('Pick list', r.request_no)}
+        <div class="facts">
+            ${fact('From warehouse', escapeHtml(r.warehouse?.name))}
+            ${fact('For store', `${escapeHtml(r.store?.name)}<br>${escapeHtml(r.store?.address)}`)}
+            ${fact('Requested by', escapeHtml(r.requested_by?.name))}
+            ${fact('Needed by', escapeHtml(r.needed_by ? formatDate(r.needed_by) : '—'))}
+        </div>
+        <table>
+            <thead><tr><th>#</th><th>Bin</th><th>SKU</th><th>Description</th><th>Lot</th><th class="num">Qty</th><th>Unit</th><th>Picked</th></tr></thead>
+            <tbody>${picks.value.map((item, index) => `<tr>
+                <td>${index + 1}</td>
+                <td class="mono"><strong>${escapeHtml(item.location?.code)}</strong></td>
+                <td class="mono">${escapeHtml(item.line.sku.code)}</td>
+                <td>${escapeHtml(item.line.sku.description)}</td>
+                <td>${escapeHtml(item.lot_no ?? '')}</td>
+                <td class="num">${escapeHtml(formatDecimal(item.quantity))}</td>
+                <td>${escapeHtml(item.line.sku.unit ?? '')}</td>
+                <td class="tick">${item.done ? '✓' : '☐'}</td>
+            </tr>`).join('')}</tbody>
+        </table>
+        ${r.notes ? `<div class="note"><strong>Note:</strong> ${escapeHtml(r.notes)}</div>` : ''}
+        <div class="signs"><div><strong>Picked by</strong>Name, signature, date</div><div><strong>Checked by</strong>Name, signature, date</div></div>
+        ${printedLine()}`).then(popupBlocked);
+}
+
+/** The delivery receipt that travels with the truck and comes back signed by the store. */
+function printDeliveryReceipt() {
+    const r = request.value;
+    const d = r.dispatch;
+    const skuOf = Object.fromEntries(r.lines.map((line) => [line.sku.id, line.sku]));
+    const rows = r.packages.flatMap((pkg) => pkg.items.map((item, index) => ({ pkg, item, first: index === 0, span: pkg.items.length })));
+    printDocument(`Delivery receipt ${d.dispatch_no}`, async () => `
+        ${await documentHead('Delivery receipt', d.dispatch_no)}
+        <div class="facts">
+            ${fact('From warehouse', escapeHtml(r.warehouse?.name))}
+            ${fact('Deliver to', `<strong>${escapeHtml(r.store?.name)}</strong><br>${escapeHtml(r.store?.address)}`)}
+            ${fact('Request', `<span class="mono">${escapeHtml(r.request_no)}</span>`)}
+            ${fact('Released', escapeHtml(formatDateTime(d.dispatched_at)))}
+            ${fact('Driver · plate', `${escapeHtml(d.driver_name)} · <span class="mono">${escapeHtml(d.vehicle_plate)}</span>`)}
+            ${fact('Helper', escapeHtml(d.helper_name || '—'))}
+        </div>
+        <table>
+            <thead><tr><th>Package</th><th>SKU</th><th>Description</th><th class="num">Qty sent</th><th>Unit</th><th class="num">Qty received</th></tr></thead>
+            <tbody>${rows.map(({ pkg, item, first, span }) => `<tr>
+                ${first ? `<td class="mono" rowspan="${span}"><strong>${escapeHtml(pkg.package_no)}</strong></td>` : ''}
+                <td class="mono">${escapeHtml(item.sku.code)}</td>
+                <td>${escapeHtml(skuOf[item.sku.id]?.description ?? '')}</td>
+                <td class="num">${escapeHtml(formatDecimal(item.quantity))}</td>
+                <td>${escapeHtml(skuOf[item.sku.id]?.unit ?? '')}</td>
+                <td class="num"></td>
+            </tr>`).join('')}</tbody>
+        </table>
+        <div class="note">${r.packages.length} package${r.packages.length === 1 ? '' : 's'}. Count each package on arrival and write any difference or damage on this receipt.</div>
+        <div class="signs">
+            <div><strong>Released by</strong>${escapeHtml(d.dispatched_by?.name)}</div>
+            <div><strong>Driver</strong>${escapeHtml(d.driver_name)}</div>
+            <div><strong>Received by (store)</strong>Name, signature, date and time</div>
+        </div>
+        ${printedLine()}`).then(popupBlocked);
 }
 
 onMounted(load);
@@ -256,6 +334,9 @@ watch(() => route.params.id, (id) => id && load());
                     <v-card-item>
                         <v-card-title class="text-title-medium font-weight-bold text-primary">Pick list</v-card-title>
                         <v-card-subtitle>In bin order. Scan the bin and the item for each pick.</v-card-subtitle>
+                        <template #append>
+                            <v-btn variant="text" color="primary" :prepend-icon="mdiPrinterOutline" @click="printPickList">Print</v-btn>
+                        </template>
                     </v-card-item>
                     <v-list density="comfortable" class="py-0">
                         <v-list-item v-for="item in picks" :key="item.id" :class="item.done ? 'text-medium-emphasis' : ''">
@@ -318,6 +399,9 @@ watch(() => route.params.id, (id) => id && load());
                     <v-card-item>
                         <v-card-title class="text-title-medium font-weight-bold text-primary">{{ request.dispatch.dispatch_no }}</v-card-title>
                         <v-card-subtitle>Released {{ formatDateTime(request.dispatch.dispatched_at) }} by {{ request.dispatch.dispatched_by?.name }}</v-card-subtitle>
+                        <template #append>
+                            <v-btn variant="text" color="primary" :prepend-icon="mdiPrinterOutline" @click="printDeliveryReceipt">Delivery receipt</v-btn>
+                        </template>
                     </v-card-item>
                     <v-card-text>Driver {{ request.dispatch.driver_name }} · {{ request.dispatch.vehicle_plate }}<template v-if="request.dispatch.helper_name"> · helper {{ request.dispatch.helper_name }}</template></v-card-text>
                 </v-card>

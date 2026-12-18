@@ -52,3 +52,50 @@ export async function printLabels(title, buildLabels, size) {
 
     return true;
 }
+
+/**
+ * Open the print dialog for an A4 document such as a pick list or delivery receipt.
+ * Like printLabels, call it straight from a click.
+ *
+ * @param {string} title  window title
+ * @param {() => Promise<string>} buildBody  inner HTML of the page
+ * @returns {Promise<boolean>} false when the browser blocked the window
+ */
+export async function printDocument(title, buildBody) {
+    const sheet = window.open('', '_blank', 'width=820,height=900');
+    if (!sheet) {
+        return false;
+    }
+
+    const body = await buildBody();
+    sheet.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>
+        @page { size: A4; margin: 12mm; }
+        body { font-family: system-ui, sans-serif; font-size: 10pt; color: #000; margin: 0; }
+        .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8mm; border-bottom: 0.5mm solid #000; padding-bottom: 3mm; margin-bottom: 4mm; }
+        .head h1 { font-size: 16pt; margin: 0 0 1mm; }
+        .head .company { font-size: 11pt; font-weight: 600; }
+        .head .doc { text-align: right; }
+        @media screen { body { padding: 12mm; max-width: 186mm; } }
+        .head .doc svg { height: 12mm; width: auto; max-width: 70mm; display: block; margin-left: auto; }
+        .head .no { font-size: 13pt; font-weight: 700; letter-spacing: 0.5px; }
+        .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 2mm 8mm; margin-bottom: 4mm; }
+        .facts .label { font-size: 8pt; text-transform: uppercase; color: #444; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { border: 0.2mm solid #888; padding: 1.5mm 2mm; text-align: left; vertical-align: top; }
+        th { background: #eee; font-size: 8.5pt; }
+        td.num, th.num { text-align: right; white-space: nowrap; }
+        td.tick { width: 14mm; text-align: center; }
+        .mono { font-family: ui-monospace, monospace; white-space: nowrap; }
+        tr { break-inside: avoid; }
+        .note { margin-top: 3mm; font-size: 9pt; }
+        .signs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10mm; margin-top: 14mm; }
+        .signs div { border-top: 0.3mm solid #000; padding-top: 1mm; font-size: 8.5pt; }
+        .signs strong { display: block; font-size: 9.5pt; }
+        .printed { margin-top: 6mm; font-size: 7.5pt; color: #555; }
+    </style></head><body>${body}</body></html>`);
+    sheet.document.close();
+    sheet.focus();
+    sheet.print();
+
+    return true;
+}
