@@ -11,7 +11,7 @@ import { useAuthStore } from '../../stores/auth';
 import { useNotifyStore } from '../../stores/notify';
 import { confirm } from '../../composables/useConfirm';
 import { errorMessage } from '../../lib/errors';
-import { formatDateTime, formatDecimal, newKey } from '../../lib/format';
+import { formatDate, formatDateTime, formatDecimal, newKey } from '../../lib/format';
 import { stockRequestStatusColor } from '../../lib/statuses';
 
 const route = useRoute();
@@ -202,7 +202,7 @@ onMounted(load);
 <template>
     <div v-if="request">
         <v-btn variant="text" :prepend-icon="mdiArrowLeft" class="mb-2 px-0" @click="router.push({ name: 'stock-requests' })">Stock requests</v-btn>
-        <PageHeader :title="request.request_no" :subtitle="`${request.store?.name} · from ${request.warehouse?.name}${request.needed_by ? ` · needed by ${request.needed_by}` : ''}`">
+        <PageHeader :title="request.request_no" :subtitle="`${request.store?.name} · from ${request.warehouse?.name}${request.needed_by ? ` · needed by ${formatDate(request.needed_by)}` : ''}`">
             <template #actions>
                 <v-chip :color="stockRequestStatusColor[request.status]" variant="tonal">{{ request.status_label }}</v-chip>
                 <v-btn v-if="['pending_approval', 'allocated'].includes(request.status) && auth.can('stock_requests.create')" variant="text" color="error" :prepend-icon="mdiCancel" @click="cancelRequest">Cancel</v-btn>
@@ -275,7 +275,7 @@ onMounted(load);
                             <template #prepend><v-icon :icon="mdiPackageVariant" color="primary" class="mr-3" /></template>
                             <v-list-item-title class="text-mono font-weight-medium">{{ pkg.package_no }}</v-list-item-title>
                             <v-list-item-subtitle>
-                                {{ pkg.items.map((i) => `${i.sku.code} × ${formatDecimal(i.quantity)}`).join(', ') }}
+                                <template v-for="(item, index) in pkg.items" :key="item.id">{{ index ? ', ' : '' }}{{ item.sku.code }} × {{ formatDecimal(item.quantity) }}<span v-if="item.received_quantity !== null && Number(item.received_quantity) !== Number(item.quantity)" class="text-warning font-weight-bold"> ({{ formatDecimal(item.received_quantity) }} received)</span></template>
                                 <span v-if="pkg.verified_by"> · verified by {{ pkg.verified_by.name }}</span>
                                 <span v-if="pkg.receive_note"> · “{{ pkg.receive_note }}”</span>
                             </v-list-item-subtitle>

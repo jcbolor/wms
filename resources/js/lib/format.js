@@ -1,5 +1,6 @@
 const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
 const units = [
     ['year', 365 * 24 * 3600],
@@ -29,6 +30,17 @@ export function timeAgo(iso) {
 
 export function formatDateTime(iso) {
     return iso ? dateTime.format(new Date(iso)) : '';
+}
+
+/** A date-only value ("2026-12-19") as "Dec 19, 2026", read in local time so it never shifts a day. */
+export function formatDate(value) {
+    if (!value) {
+        return '';
+    }
+
+    const [year, month, day] = value.slice(0, 10).split('-').map(Number);
+
+    return date.format(new Date(year, month - 1, day));
 }
 
 export function initials(name = '') {

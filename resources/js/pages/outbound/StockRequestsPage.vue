@@ -11,7 +11,7 @@ import { useNotifyStore } from '../../stores/notify';
 import { useWarehouses } from '../../composables/useWarehouses';
 import { useForm } from '../../composables/useForm';
 import { errorMessage } from '../../lib/errors';
-import { timeAgo } from '../../lib/format';
+import { formatDate, timeAgo } from '../../lib/format';
 import { stockRequestStatusColor } from '../../lib/statuses';
 
 const auth = useAuthStore();
@@ -114,7 +114,7 @@ onMounted(async () => {
             >
                 <template #[`item.request_no`]="{ item }"><span class="text-mono font-weight-medium">{{ item.request_no }}</span></template>
                 <template #[`item.store`]="{ item }">{{ item.store?.name }}</template>
-                <template #[`item.needed_by`]="{ item }">{{ item.needed_by || '—' }}</template>
+                <template #[`item.needed_by`]="{ item }">{{ item.needed_by ? formatDate(item.needed_by) : '—' }}</template>
                 <template #[`item.status`]="{ item }"><v-chip :color="stockRequestStatusColor[item.status]" size="small" variant="tonal">{{ item.status_label }}</v-chip></template>
                 <template #[`item.created_at`]="{ item }">{{ timeAgo(item.created_at) }}<div class="text-body-small text-medium-emphasis">{{ item.requested_by?.name }}</div></template>
                 <template #no-data><v-empty-state title="No stock requests" class="py-10" /></template>
