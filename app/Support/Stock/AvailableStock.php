@@ -38,15 +38,19 @@ class AvailableStock
     /**
      * What a bin can still give up: its available stock minus what is allocated there for picking.
      *
+     * Pass `$current` inside a transaction that is about to promise stock: the reads then lock,
+     * so they see what other transactions committed while this one waited, not an older snapshot.
+     *
      * @return numeric-string
      */
-    public function atLocation(int $locationId, int $skuId, ?int $lotId = null): string
+    public function atLocation(int $locationId, int $skuId, ?int $lotId = null, bool $current = false): string
     {
         $onHand = (string) StockBalance::query()
             ->where('location_id', $locationId)
             ->where('sku_id', $skuId)
             ->where('lot_id', $lotId ?? 0)
             ->where('stock_status', StockStatus::Available)
+            ->when($current, fn ($query) => $query->sharedLock())
             ->value('quantity');
 
         $allocated = (string) StockReservation::query()
@@ -54,6 +58,7 @@ class AvailableStock
             ->where('sku_id', $skuId)
             ->where('lot_id', $lotId)
             ->where('status', ReservationStatus::Allocated)
+            ->when($current, fn ($query) => $query->sharedLock())
             ->sum('quantity');
 
         return bcsub($onHand ?: '0', $allocated ?: '0', 4);

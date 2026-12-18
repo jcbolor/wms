@@ -75,7 +75,7 @@ class OutboundService
                         break;
                     }
 
-                    $free = $this->available->atLocation($balance->location_id, $line->sku_id, $balance->lot_id ?: null);
+                    $free = $this->available->atLocation($balance->location_id, $line->sku_id, $balance->lot_id ?: null, current: true);
                     $take = bccomp($free, $remaining, 4) < 0 ? $free : $remaining;
                     if (bccomp($take, '0', 4) <= 0) {
                         continue;

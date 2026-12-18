@@ -158,7 +158,10 @@ class StockPoster
     {
         $keys = collect($lines)->unique(fn (LedgerLine $line) => $line->balanceKey())->sortBy(fn (LedgerLine $line) => $line->balanceKey())->values();
 
-        StockBalance::query()->insertOrIgnore($keys->map(fn (LedgerLine $line) => [
+        // Create missing rows and lock existing ones in one statement. "Insert or ignore" would
+        // take a shared lock on an existing row that is then upgraded below, and two posters
+        // upgrading the same row deadlock; an upsert takes the exclusive lock straight away.
+        DB::table((new StockBalance)->getTable())->upsert($keys->map(fn (LedgerLine $line) => [
             'customer_id' => $warehouse->customer_id,
             'warehouse_id' => $warehouse->id,
             'location_id' => $line->location->id,
@@ -169,7 +172,7 @@ class StockPoster
             'is_virtual' => $line->location->isVirtual(),
             'version' => 0,
             'updated_at' => now(),
-        ])->all());
+        ])->all(), ['location_id', 'sku_id', 'lot_id', 'stock_status'], ['version' => DB::raw('version')]);
 
         return $keys->mapWithKeys(fn (LedgerLine $line) => [
             $line->balanceKey() => StockBalance::query()
