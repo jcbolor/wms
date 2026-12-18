@@ -25,7 +25,8 @@ const formId = `form-${Math.random().toString(36).slice(2)}`;
                     <v-btn :icon="mdiClose" variant="text" size="small" @click="open = false" />
                 </template>
             </v-card-item>
-            <v-card-text class="px-6">
+            <!-- Top padding leaves room for the first field's floating label, which the scroll area would clip. -->
+            <v-card-text class="px-6 pt-3">
                 <v-form :id="formId" @submit.prevent="emit('submit')">
                     <slot />
                 </v-form>

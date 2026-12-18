@@ -52,7 +52,7 @@ watch(() => props.warehouseId, () => load(), { immediate: true });
         density="compact"
     >
         <template #item="{ props: itemProps, item }">
-            <v-list-item v-bind="itemProps" :subtitle="item.raw.zone ? `Zone ${item.raw.zone} · ${item.raw.kind_label}` : item.raw.kind_label" />
+            <v-list-item v-bind="itemProps" :subtitle="item.zone ? `Zone ${item.zone} · ${item.kind_label}` : item.kind_label" />
         </template>
     </v-autocomplete>
 </template>
