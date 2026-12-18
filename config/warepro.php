@@ -23,6 +23,9 @@ return [
 
         // Whether a second person must verify packed contents before dispatch.
         'require_pack_verification' => true,
+
+        // Whether what a request could not ship is carried to a new request that fills when stock arrives.
+        'create_backorders' => true,
     ],
 
     /*

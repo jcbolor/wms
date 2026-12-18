@@ -3,6 +3,6 @@ export const receiptStatusColor = { draft: 'info', counted: 'secondary', discrep
 export const requestStatusColor = { pending_approval: 'warning', approved: 'info', completed: 'success', rejected: 'error', cancelled: 'default' };
 export const countStatusColor = { open: 'info', recount: 'warning', pending_approval: 'warning', posted: 'success', cancelled: 'default' };
 export const stockRequestStatusColor = {
-    pending_approval: 'warning', allocated: 'info', picking: 'info', picked: 'secondary', packed: 'secondary',
+    pending_approval: 'warning', backordered: 'warning', allocated: 'info', picking: 'info', picked: 'secondary', packed: 'secondary',
     dispatched: 'primary', delivered: 'success', rejected: 'error', cancelled: 'default',
 };

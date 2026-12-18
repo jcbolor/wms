@@ -9,7 +9,7 @@ import { errorMessage, validationErrors } from '../../lib/errors';
 
 const notify = useNotifyStore();
 const tab = ref('general');
-const settings = reactive({ allocation_strategy: 'fifo', over_receipt_tolerance_percent: 0, require_receiving_check: true, require_pack_verification: true, document_prefixes: {} });
+const settings = reactive({ allocation_strategy: 'fifo', over_receipt_tolerance_percent: 0, require_receiving_check: true, require_pack_verification: true, create_backorders: true, document_prefixes: {} });
 const errors = useFieldErrors(settings);
 const saving = ref(false);
 
@@ -71,6 +71,7 @@ onMounted(async () => Object.assign(settings, (await http.get('/api/settings')).
                             />
                             <v-switch v-model="settings.require_receiving_check" label="A second person recounts every receipt" hide-details />
                             <v-switch v-model="settings.require_pack_verification" label="A second person verifies packed contents" hide-details />
+                            <v-switch v-model="settings.create_backorders" label="Carry what a request could not ship to a backorder" hide-details />
                         </v-col>
                         <v-col cols="12" md="6">
                             <div class="text-title-small font-weight-bold text-primary mb-3">Document numbers</div>

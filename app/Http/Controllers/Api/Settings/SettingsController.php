@@ -31,6 +31,7 @@ class SettingsController extends Controller
             'over_receipt_tolerance_percent' => ['required', 'numeric', 'min:0', 'max:100'],
             'require_receiving_check' => ['required', 'boolean'],
             'require_pack_verification' => ['required', 'boolean'],
+            'create_backorders' => ['required', 'boolean'],
             'document_prefixes' => ['array'],
             'document_prefixes.*' => ['required', 'string', 'max:10', 'alpha_dash'],
         ]);

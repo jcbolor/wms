@@ -66,6 +66,7 @@ class DashboardController extends Controller
 
         return [
             ['key' => 'to_approve', 'label' => 'To approve', 'count' => $count(StockRequestStatus::PendingApproval), 'route' => ['name' => 'stock-requests', 'query' => ['status' => 'pending_approval']], 'tone' => 'warning'],
+            ['key' => 'waiting_for_stock', 'label' => 'Waiting for stock', 'count' => $count(StockRequestStatus::Backordered), 'route' => ['name' => 'stock-requests', 'query' => ['status' => 'backordered']], 'tone' => 'warning'],
             ['key' => 'to_pick', 'label' => 'To pick', 'count' => $count(StockRequestStatus::Allocated, StockRequestStatus::Picking), 'route' => ['name' => 'stock-requests', 'query' => ['status' => 'allocated,picking']]],
             ['key' => 'to_pack', 'label' => 'To pack', 'count' => $count(StockRequestStatus::Picked), 'route' => ['name' => 'stock-requests', 'query' => ['status' => 'picked']]],
             ['key' => 'to_dispatch', 'label' => 'To dispatch', 'count' => $count(StockRequestStatus::Packed), 'route' => ['name' => 'stock-requests', 'query' => ['status' => 'packed']]],

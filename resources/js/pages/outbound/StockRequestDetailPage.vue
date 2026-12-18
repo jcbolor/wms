@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { mdiArrowLeft, mdiCancel, mdiCheckDecagramOutline, mdiPackageVariant, mdiPackageVariantClosed, mdiPrinterOutline, mdiTruckFastOutline } from '@mdi/js';
 import PageHeader from '../../components/PageHeader.vue';
@@ -47,7 +47,8 @@ const steps = computed(() => {
     const r = request.value;
     return [
         { title: 'Requested', when: r?.created_at },
-        { title: 'Approved', when: r?.allocated_at },
+        // A backorder was approved on its original request, so it counts as approved from the start.
+        { title: 'Approved', when: r?.approval?.status === 'approved' ? (r.approval.decided_at ?? r.allocated_at) : (r?.backorder_of ? r.created_at : r?.allocated_at) },
         { title: 'Picked', when: r?.picked_at },
         { title: 'Packed', when: r?.packed_at },
         { title: 'Dispatched', when: r?.dispatched_at },
@@ -197,6 +198,8 @@ function printLabel(pkg) {
 }
 
 onMounted(load);
+// Following a link to a backorder reuses this page; load the new request.
+watch(() => route.params.id, (id) => id && load());
 </script>
 
 <template>
@@ -205,9 +208,19 @@ onMounted(load);
         <PageHeader :title="request.request_no" :subtitle="`${request.store?.name} · from ${request.warehouse?.name}${request.needed_by ? ` · needed by ${formatDate(request.needed_by)}` : ''}`">
             <template #actions>
                 <v-chip :color="stockRequestStatusColor[request.status]" variant="tonal">{{ request.status_label }}</v-chip>
-                <v-btn v-if="['pending_approval', 'allocated'].includes(request.status) && auth.can('stock_requests.create')" variant="text" color="error" :prepend-icon="mdiCancel" @click="cancelRequest">Cancel</v-btn>
+                <v-btn v-if="['pending_approval', 'backordered', 'allocated'].includes(request.status) && auth.can('stock_requests.create')" variant="text" color="error" :prepend-icon="mdiCancel" @click="cancelRequest">Cancel</v-btn>
             </template>
         </PageHeader>
+
+        <v-alert v-if="request.backorder_of" type="info" variant="tonal" density="compact" class="mb-4">
+            Backorder for what <router-link :to="{ name: 'stock-request', params: { id: request.backorder_of.id } }" class="font-weight-bold">{{ request.backorder_of.request_no }}</router-link> could not ship. Already approved there.
+        </v-alert>
+        <v-alert v-if="request.status === 'backordered'" type="warning" variant="tonal" density="compact" class="mb-4">
+            Waiting for stock. It is allocated automatically as soon as stock is put away in a bin.
+        </v-alert>
+        <v-alert v-for="backorder in request.backorders" :key="backorder.id" type="info" variant="tonal" density="compact" class="mb-4">
+            What could not ship was carried to <router-link :to="{ name: 'stock-request', params: { id: backorder.id } }" class="font-weight-bold">{{ backorder.request_no }}</router-link> ({{ backorder.status_label.toLowerCase() }}).
+        </v-alert>
 
         <v-card class="mb-4 pa-4">
             <div class="d-flex flex-wrap ga-6">

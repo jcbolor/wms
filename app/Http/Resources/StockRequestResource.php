@@ -29,6 +29,13 @@ class StockRequestResource extends JsonResource
             'needed_by' => $this->needed_by?->toDateString(),
             'notes' => $this->notes,
             'requested_by' => $this->whenLoaded('requester', fn () => $this->requester->only(['id', 'name'])),
+            'backorder_of' => $this->whenLoaded('backorderOf', fn () => $this->backorderOf?->only(['id', 'request_no'])),
+            'backorders' => $this->whenLoaded('backorders', fn () => $this->backorders->map(fn ($backorder) => [
+                'id' => $backorder->id,
+                'request_no' => $backorder->request_no,
+                'status' => $backorder->status->value,
+                'status_label' => $backorder->status->label(),
+            ])->values()),
             'created_at' => $this->created_at?->toIso8601String(),
             'allocated_at' => $this->allocated_at?->toIso8601String(),
             'picked_at' => $this->picked_at?->toIso8601String(),

@@ -41,6 +41,7 @@ const headers = [
 const filters = [
     { value: null, title: 'All' },
     { value: 'pending_approval', title: 'Waiting for approval' },
+    { value: 'backordered', title: 'Waiting for stock' },
     { value: 'allocated,picking', title: 'To pick' },
     { value: 'picked', title: 'To pack' },
     { value: 'packed', title: 'Ready to dispatch' },

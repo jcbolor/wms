@@ -178,7 +178,7 @@ class StockRequestController extends Controller
     private function loaded(StockRequest $stockRequest): StockRequest
     {
         return $stockRequest->fresh([
-            'store', 'warehouse', 'requester',
+            'store', 'warehouse', 'requester', 'backorderOf', 'backorders',
             'lines.sku.product', 'lines.sku.baseUnit', 'lines.reservations.location', 'lines.reservations.lot',
             'packages.items.sku', 'packages.packer', 'packages.verifier', 'packages.receiver',
             'dispatch.dispatcher',

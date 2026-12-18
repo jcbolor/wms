@@ -38,6 +38,7 @@ class OutboundService
     /**
      * Assign each line to specific bins, oldest stock first (or earliest expiry first, per the
      * customer's setting). What can't be found is left short and shown on the request.
+     * When nothing at all can be found, the request waits for stock.
      */
     public function allocate(StockRequest $request): StockRequest
     {
@@ -89,7 +90,11 @@ class OutboundService
                 $line->update(['allocated_quantity' => bcsub(Qty::of($line->quantity), $remaining, 4)]);
             }
 
-            $request->forceFill(['status' => StockRequestStatus::Allocated, 'allocated_at' => now()])->save();
+            $anything = $request->lines->contains(fn (StockRequestLine $line) => bccomp(Qty::of($line->allocated_quantity), '0', 4) > 0);
+
+            $request->forceFill($anything
+                ? ['status' => StockRequestStatus::Allocated, 'allocated_at' => now()]
+                : ['status' => StockRequestStatus::Backordered, 'allocated_at' => null])->save();
 
             return $request;
         });
@@ -300,6 +305,10 @@ class OutboundService
             $request->packages()->update(['status' => PackageStatus::Dispatched]);
             $request->forceFill(['status' => StockRequestStatus::Dispatched, 'dispatched_at' => now()])->save();
 
+            if (Customer::query()->findOrFail($request->customer_id)->setting('create_backorders')) {
+                $this->createBackorder($request);
+            }
+
             return $dispatch;
         });
     }
@@ -339,7 +348,7 @@ class OutboundService
      */
     public function cancel(StockRequest $request): StockRequest
     {
-        $this->assertStatus($request, [StockRequestStatus::PendingApproval, StockRequestStatus::Allocated]);
+        $this->assertStatus($request, [StockRequestStatus::PendingApproval, StockRequestStatus::Backordered, StockRequestStatus::Allocated]);
 
         return DB::transaction(function () use ($request): StockRequest {
             StockReservation::query()
@@ -352,6 +361,51 @@ class OutboundService
 
             return $request;
         });
+    }
+
+    /**
+     * Try again to allocate requests waiting for stock, oldest first, after stock arrived in bins.
+     *
+     * @param  list<int>  $skuIds
+     */
+    public function fillBackorders(int $warehouseId, array $skuIds): void
+    {
+        StockRequest::query()
+            ->where('warehouse_id', $warehouseId)
+            ->where('status', StockRequestStatus::Backordered)
+            ->whereHas('lines', fn ($query) => $query->whereIn('sku_id', $skuIds))
+            ->orderBy('id')
+            ->each(fn (StockRequest $request) => $this->allocate($request));
+    }
+
+    /**
+     * Carry what a dispatched request did not ship to a new request. The quantities were already
+     * approved on the original, so the backorder goes straight to allocation.
+     */
+    private function createBackorder(StockRequest $request): void
+    {
+        $missing = $request->lines()->get()
+            ->map(fn (StockRequestLine $line) => ['sku_id' => $line->sku_id, 'quantity' => bcsub(Qty::of($line->quantity), Qty::of($line->picked_quantity), 4)])
+            ->filter(fn (array $line) => bccomp($line['quantity'], '0', 4) > 0)
+            ->values();
+
+        if ($missing->isEmpty()) {
+            return;
+        }
+
+        $backorder = StockRequest::create([
+            'warehouse_id' => $request->warehouse_id,
+            'store_id' => $request->store_id,
+            'backorder_of_id' => $request->id,
+            'request_no' => DocumentSequence::next('stock_request'),
+            'status' => StockRequestStatus::Backordered,
+            'requested_by' => $request->requested_by,
+            'needed_by' => $request->needed_by,
+            'notes' => "Backorder of {$request->request_no}",
+        ]);
+        $backorder->lines()->createMany($missing->all());
+
+        $this->allocate($backorder);
     }
 
     private function markPackedIfDone(StockRequest $request): void

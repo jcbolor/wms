@@ -5,6 +5,7 @@ namespace App\Enums;
 enum StockRequestStatus: string
 {
     case PendingApproval = 'pending_approval';
+    case Backordered = 'backordered';
     case Allocated = 'allocated';
     case Picking = 'picking';
     case Picked = 'picked';
@@ -18,6 +19,7 @@ enum StockRequestStatus: string
     {
         return match ($this) {
             self::PendingApproval => 'Waiting for approval',
+            self::Backordered => 'Waiting for stock',
             self::Allocated => 'To pick',
             self::Picking => 'Picking',
             self::Picked => 'To pack',

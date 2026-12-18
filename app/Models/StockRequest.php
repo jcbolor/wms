@@ -20,7 +20,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 /**
  * A store's request for stock: approved, allocated to bins, picked, packed, dispatched, delivered.
  */
-#[Fillable(['warehouse_id', 'request_no', 'store_id', 'status', 'requested_by', 'needed_by', 'notes'])]
+#[Fillable(['warehouse_id', 'request_no', 'store_id', 'backorder_of_id', 'status', 'requested_by', 'needed_by', 'notes'])]
 class StockRequest extends Model implements Approvable
 {
     use Auditable, BelongsToCustomer, HasApprovalRequest;
@@ -49,6 +49,26 @@ class StockRequest extends Model implements Approvable
     public function lines(): HasMany
     {
         return $this->hasMany(StockRequestLine::class)->orderBy('id');
+    }
+
+    /**
+     * The request this one carries the unshipped rest of.
+     *
+     * @return BelongsTo<StockRequest, $this>
+     */
+    public function backorderOf(): BelongsTo
+    {
+        return $this->belongsTo(StockRequest::class, 'backorder_of_id');
+    }
+
+    /**
+     * Requests created for what this one could not ship.
+     *
+     * @return HasMany<StockRequest, $this>
+     */
+    public function backorders(): HasMany
+    {
+        return $this->hasMany(StockRequest::class, 'backorder_of_id');
     }
 
     /**

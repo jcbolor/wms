@@ -3,6 +3,7 @@
 namespace App\Support\Stock;
 
 use App\Enums\StockTransactionType;
+use App\Events\StockPosted;
 use App\Exceptions\StockException;
 use App\Models\Sku;
 use App\Models\StockBalance;
@@ -75,6 +76,8 @@ class StockPoster
 
                     $this->apply($balances[$line->balanceKey()], $line);
                 }
+
+                StockPosted::dispatch($transaction);
 
                 return $transaction;
             });
