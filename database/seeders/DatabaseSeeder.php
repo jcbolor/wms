@@ -12,13 +12,22 @@ use Illuminate\Support\Facades\Artisan;
 class DatabaseSeeder extends Seeder
 {
     /**
-     * Seed the application's database with local development data.
+     * Seed the permission catalog and default roles. On a developer's machine, also a demo
+     * company with a sign-in user (UserFactory's default password) and sample data.
      *
-     * The sign-in user gets UserFactory's default password.
+     * Servers install without development packages, so they get no demo user: the first
+     * administrator is created with `php artisan warepro:create-admin`.
      */
     public function run(): void
     {
         Artisan::call('warepro:sync-permissions');
+
+        if (! app()->isLocal()) {
+            $this->call(DefaultRolesSeeder::class);
+            $this->command?->info('Create the first administrator with: php artisan warepro:create-admin');
+
+            return;
+        }
 
         $customer = Customer::query()->firstOrCreate(
             ['code' => '88PB'],
@@ -28,14 +37,13 @@ class DatabaseSeeder extends Seeder
         $this->call(DefaultRolesSeeder::class);
 
         app(CurrentCustomer::class)->runAs($customer->id, function () use ($customer): void {
-            $admin = User::query()->where('email', 'admin@warepro.test')->first()
-                ?? User::factory()->for($customer)->create(['name' => 'Demo Admin', 'email' => 'admin@warepro.test']);
+            $email = 'admin@warepro.test';
+            $admin = User::query()->where('email', $email)->first()
+                ?? User::factory()->for($customer)->create(['name' => 'Demo Admin', 'email' => $email]);
 
             $admin->syncRoles(Role::query()->where('code', 'administrator')->pluck('id')->all());
         });
 
-        if (app()->isLocal()) {
-            $this->callWith(SampleDataSeeder::class, ['customer' => $customer]);
-        }
+        $this->callWith(SampleDataSeeder::class, ['customer' => $customer]);
     }
 }
