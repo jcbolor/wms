@@ -130,7 +130,7 @@ async function signOut() {
     </v-app-bar>
 
     <v-main>
-        <v-container fluid class="pa-4 pa-md-8" style="max-width: 1440px">
+        <v-container fluid class="px-4 px-md-8 pt-4 pt-md-5 pb-8" style="max-width: 1440px">
             <router-view v-slot="{ Component }">
                 <v-fade-transition mode="out-in">
                     <component :is="Component" />

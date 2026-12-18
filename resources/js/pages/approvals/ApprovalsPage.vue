@@ -95,7 +95,7 @@ onMounted(loadInbox);
     <div>
         <PageHeader title="Approvals" subtitle="Requests waiting for your decision. You never see your own requests here." />
 
-        <v-tabs v-model="tab" color="primary" class="mb-4">
+        <v-tabs v-model="tab" color="primary" density="compact" class="mb-3">
             <v-tab value="inbox">Waiting for me <v-badge v-if="waiting.length" :content="waiting.length" color="warning" inline /></v-tab>
             <v-tab v-if="auth.can('approvals.view')" value="history">All requests</v-tab>
         </v-tabs>
@@ -104,8 +104,12 @@ onMounted(loadInbox);
             <v-row v-if="loadingInbox">
                 <v-col v-for="n in 2" :key="n" cols="12" md="6"><v-card><v-skeleton-loader type="article" /></v-card></v-col>
             </v-row>
-            <v-card v-else-if="!waiting.length" class="pa-8">
-                <v-empty-state :icon="mdiCheck" title="Nothing waiting for you" text="New requests appear here when a step needs your role." />
+            <v-card v-else-if="!waiting.length" class="d-flex align-center ga-4 pa-5">
+                <v-avatar color="success" variant="tonal" size="44"><v-icon :icon="mdiCheck" /></v-avatar>
+                <div>
+                    <div class="text-title-medium font-weight-bold">Nothing waiting for you</div>
+                    <div class="text-body-medium text-medium-emphasis">New requests appear here when a step needs your role.</div>
+                </div>
             </v-card>
             <v-row v-else>
                 <v-col v-for="approval in waiting" :key="approval.id" cols="12" md="6" xl="4">
