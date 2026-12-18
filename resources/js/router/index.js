@@ -41,6 +41,30 @@ const routes = [
                 meta: { title: 'Put-away', section: 'Inbound', permission: 'putaway.perform' },
             },
             {
+                path: 'inventory/transfers',
+                name: 'transfers',
+                component: () => import('../pages/inventory/TransfersPage.vue'),
+                meta: { title: 'Bin transfers', section: 'Inventory', permission: ['transfers.request', 'transfers.perform', 'stock.view'] },
+            },
+            {
+                path: 'inventory/adjustments',
+                name: 'adjustments',
+                component: () => import('../pages/inventory/AdjustmentsPage.vue'),
+                meta: { title: 'Adjustments', section: 'Inventory', permission: ['adjustments.request', 'stock.view'] },
+            },
+            {
+                path: 'inventory/counts',
+                name: 'cycle-counts',
+                component: () => import('../pages/inventory/CycleCountsPage.vue'),
+                meta: { title: 'Cycle counts', section: 'Inventory', permission: ['counts.manage', 'counts.perform', 'stock.view'] },
+            },
+            {
+                path: 'inventory/counts/:id',
+                name: 'cycle-count',
+                component: () => import('../pages/inventory/CycleCountDetailPage.vue'),
+                meta: { title: 'Cycle count', section: 'Inventory', permission: ['counts.manage', 'counts.perform', 'stock.view'] },
+            },
+            {
                 path: 'master/products',
                 name: 'products',
                 component: () => import('../pages/master/ProductsPage.vue'),

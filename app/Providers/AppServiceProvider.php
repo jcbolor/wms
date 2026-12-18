@@ -4,12 +4,15 @@ namespace App\Providers;
 
 use App\Models\ApprovalRule;
 use App\Models\Customer;
+use App\Models\CycleCount;
+use App\Models\InventoryAdjustment;
 use App\Models\Product;
 use App\Models\Receipt;
 use App\Models\Role;
 use App\Models\Sku;
 use App\Models\StockTransaction;
 use App\Models\Store;
+use App\Models\TransferRequest;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Support\Tenancy\CurrentCustomer;
@@ -58,6 +61,9 @@ class AppServiceProvider extends ServiceProvider
             'store' => Store::class,
             'stock_transaction' => StockTransaction::class,
             'receipt' => Receipt::class,
+            'transfer_request' => TransferRequest::class,
+            'inventory_adjustment' => InventoryAdjustment::class,
+            'cycle_count' => CycleCount::class,
         ]);
 
         // Every customer-owned table starts with this column; the foreign key also indexes it.

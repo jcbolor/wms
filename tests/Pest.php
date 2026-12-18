@@ -1,9 +1,11 @@
 <?php
 
+use App\Enums\ApprovalAction;
 use App\Enums\LocationKind;
 use App\Enums\Permission;
 use App\Enums\StockStatus;
 use App\Enums\StockTransactionType;
+use App\Models\ApprovalRule;
 use App\Models\Customer;
 use App\Models\Location;
 use App\Models\Permission as PermissionModel;
@@ -130,5 +132,22 @@ function stockUp(User $user, Location $location, Sku $sku, string $quantity, Sto
             [$line, $line->opposite($location->warehouse->locationOfKind(LocationKind::Adjustment))],
             (string) Str::uuid(),
         );
+    });
+}
+
+/**
+ * An approval rule for an action: approved automatically when no role is given,
+ * otherwise one step approved by that role.
+ */
+function approvalRule(Customer $customer, ApprovalAction $action, ?Role $approver = null): ApprovalRule
+{
+    return asCustomer($customer, function () use ($action, $approver) {
+        $rule = ApprovalRule::factory()->create([
+            'action' => $action,
+            'auto_approve_max_quantity' => $approver ? null : '999999',
+        ]);
+        $rule->steps()->create(['sequence' => 1, 'role_id' => ($approver ?? Role::factory()->create())->id]);
+
+        return $rule;
     });
 }

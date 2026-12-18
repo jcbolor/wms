@@ -34,4 +34,28 @@ class AvailableStock
 
         return bcsub($onHand, $reserved, 4);
     }
+
+    /**
+     * What a bin can still give up: its available stock minus what is allocated there for picking.
+     *
+     * @return numeric-string
+     */
+    public function atLocation(int $locationId, int $skuId, ?int $lotId = null): string
+    {
+        $onHand = (string) StockBalance::query()
+            ->where('location_id', $locationId)
+            ->where('sku_id', $skuId)
+            ->where('lot_id', $lotId ?? 0)
+            ->where('stock_status', StockStatus::Available)
+            ->value('quantity');
+
+        $allocated = (string) StockReservation::query()
+            ->where('location_id', $locationId)
+            ->where('sku_id', $skuId)
+            ->where('lot_id', $lotId)
+            ->where('status', ReservationStatus::Allocated)
+            ->sum('quantity');
+
+        return bcsub($onHand ?: '0', $allocated ?: '0', 4);
+    }
 }

@@ -1,5 +1,8 @@
 import {
     mdiAccountGroupOutline,
+    mdiClipboardListOutline,
+    mdiPlusMinusVariant,
+    mdiSwapHorizontal,
     mdiTrayArrowDown,
     mdiTruckDeliveryOutline,
     mdiCogOutline,
@@ -23,6 +26,14 @@ export const navigation = [
         items: [
             { title: 'Receiving', icon: mdiTruckDeliveryOutline, to: { name: 'receipts' }, permission: ['receiving.perform', 'receiving.check', 'stock.view'] },
             { title: 'Put-away', icon: mdiTrayArrowDown, to: { name: 'putaway' }, permission: 'putaway.perform' },
+        ],
+    },
+    {
+        title: 'Inventory',
+        items: [
+            { title: 'Bin transfers', icon: mdiSwapHorizontal, to: { name: 'transfers' }, permission: ['transfers.request', 'transfers.perform', 'stock.view'] },
+            { title: 'Adjustments', icon: mdiPlusMinusVariant, to: { name: 'adjustments' }, permission: ['adjustments.request', 'stock.view'] },
+            { title: 'Cycle counts', icon: mdiClipboardListOutline, to: { name: 'cycle-counts' }, permission: ['counts.manage', 'counts.perform', 'stock.view'] },
         ],
     },
     {

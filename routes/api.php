@@ -6,6 +6,10 @@ use App\Http\Controllers\Api\AuditLogController;
 use App\Http\Controllers\Api\ImportController;
 use App\Http\Controllers\Api\Inbound\PutawayController;
 use App\Http\Controllers\Api\Inbound\ReceiptController;
+use App\Http\Controllers\Api\Inventory\AdjustmentController;
+use App\Http\Controllers\Api\Inventory\CycleCountController;
+use App\Http\Controllers\Api\Inventory\StockController;
+use App\Http\Controllers\Api\Inventory\TransferController;
 use App\Http\Controllers\Api\MasterData\LocationController;
 use App\Http\Controllers\Api\MasterData\ProductController;
 use App\Http\Controllers\Api\MasterData\SkuController;
@@ -101,5 +105,25 @@ Route::middleware(['auth:sanctum', 'customer'])->group(function () {
     Route::middleware('can:'.Permission::PutawayPerform->value)->group(function () {
         Route::get('/putaway', [PutawayController::class, 'index'])->name('putaway.index');
         Route::post('/putaway', [PutawayController::class, 'store'])->name('putaway.store');
+    });
+
+    // Inventory control
+    Route::get('/stock/locations/{location}', [StockController::class, 'location'])->name('stock.location');
+    Route::get('/transfers', [TransferController::class, 'index'])->name('transfers.index');
+    Route::post('/transfers', [TransferController::class, 'store'])->middleware('can:'.Permission::TransfersRequest->value)->name('transfers.store');
+    Route::post('/transfers/{transfer}/perform', [TransferController::class, 'perform'])->middleware('can:'.Permission::TransfersPerform->value)->name('transfers.perform');
+    Route::post('/transfers/{transfer}/cancel', [TransferController::class, 'cancel'])->middleware('can:'.Permission::TransfersRequest->value)->name('transfers.cancel');
+    Route::get('/adjustments', [AdjustmentController::class, 'index'])->name('adjustments.index');
+    Route::post('/adjustments', [AdjustmentController::class, 'store'])->middleware('can:'.Permission::AdjustmentsRequest->value)->name('adjustments.store');
+    Route::get('/cycle-counts', [CycleCountController::class, 'index'])->name('cycle-counts.index');
+    Route::get('/cycle-counts/{cycleCount}', [CycleCountController::class, 'show'])->name('cycle-counts.show');
+    Route::middleware('can:'.Permission::CountsManage->value)->group(function () {
+        Route::post('/cycle-counts', [CycleCountController::class, 'store'])->name('cycle-counts.store');
+        Route::post('/cycle-counts/{cycleCount}/cancel', [CycleCountController::class, 'cancel'])->name('cycle-counts.cancel');
+    });
+    Route::middleware('can:'.Permission::CountsPerform->value)->group(function () {
+        Route::post('/cycle-counts/{cycleCount}/lines', [CycleCountController::class, 'addLine'])->name('cycle-counts.lines.store');
+        Route::post('/cycle-counts/{cycleCount}/count', [CycleCountController::class, 'count'])->name('cycle-counts.count');
+        Route::post('/cycle-counts/{cycleCount}/recount', [CycleCountController::class, 'recount'])->name('cycle-counts.recount');
     });
 });
