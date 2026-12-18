@@ -8,6 +8,7 @@ import { confirm } from '../../composables/useConfirm';
 import { errorMessage, validationErrors } from '../../lib/errors';
 import { formatDecimal } from '../../lib/format';
 import { useFieldErrors } from '../../composables/useFieldErrors';
+import { useFormWindow } from '../../composables/useFormWindow';
 
 const props = defineProps({
     action: { type: Object, default: null },
@@ -15,6 +16,7 @@ const props = defineProps({
     roles: { type: Array, required: true },
 });
 const open = defineModel({ type: Boolean });
+const { card, remember, onUpdate, onClickOutside } = useFormWindow(open);
 const emit = defineEmits(['saved']);
 
 const notify = useNotifyStore();
@@ -117,8 +119,8 @@ async function remove() {
 </script>
 
 <template>
-    <v-dialog v-model="open" max-width="760" :fullscreen="xs" persistent>
-        <v-card :rounded="xs ? 0 : 'lg'">
+    <v-dialog :model-value="open" max-width="760" :fullscreen="xs" @update:model-value="onUpdate" @click:outside="onClickOutside">
+        <v-card ref="card" :rounded="xs ? 0 : 'lg'" @pointerdown.capture="remember" @keydown.capture="remember">
             <v-card-item class="pa-6 pb-2">
                 <v-card-title class="text-title-large font-weight-bold text-primary">{{ action?.label }}</v-card-title>
                 <v-card-subtitle>

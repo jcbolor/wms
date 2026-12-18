@@ -1,6 +1,7 @@
 <script setup>
 import { useDisplay } from 'vuetify';
 import { mdiClose } from '@mdi/js';
+import { useFormWindow } from '../composables/useFormWindow';
 
 defineProps({
     title: { type: String, required: true },
@@ -13,11 +14,12 @@ const open = defineModel({ type: Boolean });
 const emit = defineEmits(['submit']);
 const { xs } = useDisplay();
 const formId = `form-${Math.random().toString(36).slice(2)}`;
+const { card, remember, onUpdate, onClickOutside } = useFormWindow(open);
 </script>
 
 <template>
-    <v-dialog v-model="open" :max-width="width" :fullscreen="xs" persistent>
-        <v-card :rounded="xs ? 0 : 'lg'">
+    <v-dialog :model-value="open" :max-width="width" :fullscreen="xs" @update:model-value="onUpdate" @click:outside="onClickOutside">
+        <v-card ref="card" :rounded="xs ? 0 : 'lg'" @pointerdown.capture="remember" @keydown.capture="remember">
             <v-card-item class="pa-6 pb-2">
                 <v-card-title class="text-title-large font-weight-bold text-primary">{{ title }}</v-card-title>
                 <v-card-subtitle v-if="subtitle" style="white-space: normal">{{ subtitle }}</v-card-subtitle>

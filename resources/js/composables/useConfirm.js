@@ -5,6 +5,7 @@ const state = reactive({
     title: '',
     text: '',
     confirmText: 'Confirm',
+    cancelText: 'Cancel',
     color: 'primary',
     resolve: null,
 });
@@ -17,8 +18,8 @@ export const confirmState = state;
  *
  * @returns {Promise<boolean>}
  */
-export function confirm({ title, text, confirmText = 'Confirm', color = 'primary' }) {
-    Object.assign(state, { title, text, confirmText, color });
+export function confirm({ title, text, confirmText = 'Confirm', cancelText = 'Cancel', color = 'primary' }) {
+    Object.assign(state, { title, text, confirmText, cancelText, color });
 
     // Open after the current click finishes, or that same click counts as a click
     // outside the new dialog and closes it at once.

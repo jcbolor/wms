@@ -8,7 +8,7 @@ import { confirmState, settle } from '../composables/useConfirm';
             <v-card-text class="text-medium-emphasis">{{ confirmState.text }}</v-card-text>
             <v-card-actions class="px-4 pb-4">
                 <v-spacer />
-                <v-btn variant="text" @click="settle(false)">Cancel</v-btn>
+                <v-btn variant="text" @click="settle(false)">{{ confirmState.cancelText }}</v-btn>
                 <v-btn :color="confirmState.color" variant="flat" @click="settle(true)">
                     {{ confirmState.confirmText }}
                 </v-btn>

@@ -7,12 +7,14 @@ import { useAuthStore } from '../../stores/auth';
 import { useNotifyStore } from '../../stores/notify';
 import { errorMessage, validationErrors } from '../../lib/errors';
 import { useFieldErrors } from '../../composables/useFieldErrors';
+import { useFormWindow } from '../../composables/useFormWindow';
 
 const props = defineProps({
     user: { type: Object, default: null },
     roles: { type: Array, required: true },
 });
 const open = defineModel({ type: Boolean });
+const { card, remember, onUpdate, onClickOutside } = useFormWindow(open);
 const emit = defineEmits(['saved']);
 
 const auth = useAuthStore();
@@ -74,8 +76,8 @@ async function save() {
 </script>
 
 <template>
-    <v-dialog v-model="open" max-width="560" :fullscreen="xs" persistent>
-        <v-card :rounded="xs ? 0 : 'lg'">
+    <v-dialog :model-value="open" max-width="560" :fullscreen="xs" @update:model-value="onUpdate" @click:outside="onClickOutside">
+        <v-card ref="card" :rounded="xs ? 0 : 'lg'" @pointerdown.capture="remember" @keydown.capture="remember">
             <v-card-item class="pa-6 pb-2">
                 <v-card-title class="text-title-large font-weight-bold text-primary">
                     {{ editing ? 'Edit user' : 'Add user' }}
