@@ -89,6 +89,12 @@ const routes = [
                 meta: { title: 'Approvals', section: 'Overview' },
             },
             {
+                path: 'reports',
+                name: 'reports',
+                component: () => import('../pages/reports/ReportsPage.vue'),
+                meta: { title: 'Reports', section: 'Overview', permission: ['reports.view', 'stock.view'] },
+            },
+            {
                 path: 'master/products',
                 name: 'products',
                 component: () => import('../pages/master/ProductsPage.vue'),

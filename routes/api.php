@@ -4,6 +4,7 @@ use App\Enums\Permission;
 use App\Http\Controllers\Api\ApprovalController;
 use App\Http\Controllers\Api\ApprovalRuleController;
 use App\Http\Controllers\Api\AuditLogController;
+use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\ImportController;
 use App\Http\Controllers\Api\Inbound\PutawayController;
 use App\Http\Controllers\Api\Inbound\ReceiptController;
@@ -18,6 +19,7 @@ use App\Http\Controllers\Api\MasterData\SkuLookupController;
 use App\Http\Controllers\Api\MasterData\WarehouseController;
 use App\Http\Controllers\Api\Outbound\StockRequestController;
 use App\Http\Controllers\Api\PermissionController;
+use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\Returns\StockReturnController;
 use App\Http\Controllers\Api\RoleController;
 use App\Http\Controllers\Api\ScanController;
@@ -159,4 +161,10 @@ Route::middleware(['auth:sanctum', 'customer'])->group(function () {
     Route::get('/approvals/inbox/count', [ApprovalController::class, 'count'])->name('approvals.count');
     Route::post('/approvals/{approvalRequest}/decide', [ApprovalController::class, 'decide'])->name('approvals.decide');
     Route::get('/approvals', [ApprovalController::class, 'index'])->middleware('can:'.Permission::ApprovalsView->value)->name('approvals.index');
+
+    // Dashboard and reports
+    Route::get('/dashboard', DashboardController::class)->name('dashboard');
+    Route::get('/reports/stock-on-hand', [ReportController::class, 'stockOnHand'])->name('reports.stock-on-hand');
+    Route::get('/reports/movements', [ReportController::class, 'movements'])->name('reports.movements');
+    Route::get('/reports/discrepancies', [ReportController::class, 'discrepancies'])->name('reports.discrepancies');
 });

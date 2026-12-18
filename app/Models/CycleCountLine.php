@@ -50,6 +50,14 @@ class CycleCountLine extends Model
     }
 
     /**
+     * @return BelongsTo<CycleCount, $this>
+     */
+    public function cycleCount(): BelongsTo
+    {
+        return $this->belongsTo(CycleCount::class, 'cycle_count_id');
+    }
+
+    /**
      * @return BelongsTo<Location, $this>
      */
     public function location(): BelongsTo

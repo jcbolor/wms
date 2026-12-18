@@ -43,6 +43,25 @@ MariaDB has no row-level security, so this scope is the only isolation layer.
 `tests/Arch/ArchitectureTest.php` fails if a model in `App\Models` skips it, and
 `tests/Feature/Tenancy/CustomerIsolationTest.php` checks it end to end.
 
+## What's in the pilot
+
+| Area | Screens |
+| --- | --- |
+| Overview | Dashboard (work waiting per stage), Approvals inbox, Reports with Excel export |
+| Inbound | Receiving (count, blind independent check, QC rejects to quarantine), Put-away by scanning the bin |
+| Inventory | Bin transfers, Adjustments and status changes, blind Cycle counts with recount |
+| Outbound | Stock requests: approval, bin allocation (FIFO or FEFO), pick list, packing with blind verification, dispatch, proof of delivery; Returns with disposition |
+| Master data | Products & SKUs with pack levels and barcodes, Warehouses & bins, Excel import (SKUs, bins, opening balances) |
+| Administration | Users, Roles & permissions, Approval rules, Audit log, Settings (operations, units, stores, reasons) |
+
+Every stock change goes through `App\Support\Stock\StockPoster` into the append-only ledger
+(see `../docs/stock-ledger-design.md`). Every request that needs approval implements
+`App\Contracts\Approvable` and goes through `App\Support\Approvals\ApprovalWorkflow`;
+an action with no active approval rule is refused.
+
+Handheld scanners work in keyboard mode: scan fields resolve pack barcodes, SKU codes and bin codes
+through `/api/scan`. Camera scanning on phones is not built yet.
+
 ## Access and audit
 
 - Permissions are defined in `App\Enums\Permission` (a permission exists because code checks it);

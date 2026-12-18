@@ -1,5 +1,6 @@
 import {
     mdiAccountGroupOutline,
+    mdiChartBoxOutline,
     mdiInboxArrowDownOutline,
     mdiKeyboardReturn,
     mdiStorefrontOutline,
@@ -25,6 +26,7 @@ export const navigation = [
         items: [
             { title: 'Dashboard', icon: mdiViewDashboardOutline, to: { name: 'dashboard' } },
             { title: 'Approvals', icon: mdiInboxArrowDownOutline, to: { name: 'approvals' }, badge: 'inbox' },
+            { title: 'Reports', icon: mdiChartBoxOutline, to: { name: 'reports' }, permission: ['reports.view', 'stock.view'] },
         ],
     },
     {
