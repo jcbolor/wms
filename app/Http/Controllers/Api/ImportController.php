@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Support\Exports\ArrayExport;
 use App\Support\Imports\ImportDefinition;
 use App\Support\Imports\LocationImport;
+use App\Support\Imports\OpeningBalanceImport;
 use App\Support\Imports\SheetReader;
 use App\Support\Imports\SkuImport;
 use Illuminate\Http\JsonResponse;
@@ -27,6 +28,7 @@ class ImportController extends Controller
     public const TYPES = [
         'skus' => SkuImport::class,
         'locations' => LocationImport::class,
+        'opening_balances' => OpeningBalanceImport::class,
     ];
 
     private const MAX_ROWS = 5000;

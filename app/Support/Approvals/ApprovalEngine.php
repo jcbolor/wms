@@ -26,7 +26,7 @@ class ApprovalEngine
         $rule = ApprovalRule::query()
             ->where('action', $action)
             ->where('is_active', true)
-            ->with('steps')
+            ->with('steps.role')
             ->first() ?? throw new ApprovalRuleMissing($action);
 
         $quantityLimit = $rule->auto_approve_max_quantity;
@@ -56,6 +56,20 @@ class ApprovalEngine
         array $earlierApproverIds = [],
         bool $escalated = false,
     ): bool {
+        return $this->canApproveStep($approver, $requesterId, [
+            'role_id' => $step->role_id,
+            'escalate_to_role_id' => $step->escalate_to_role_id,
+        ], $earlierApproverIds, $escalated);
+    }
+
+    /**
+     * The same check against a step frozen on an approval request.
+     *
+     * @param  array{role_id: int, escalate_to_role_id?: int|null}  $step
+     * @param  list<int>  $earlierApproverIds
+     */
+    public function canApproveStep(User $approver, int $requesterId, array $step, array $earlierApproverIds = [], bool $escalated = false): bool
+    {
         if (! $approver->is_active || $approver->getKey() === $requesterId) {
             return false;
         }
@@ -64,7 +78,7 @@ class ApprovalEngine
             return false;
         }
 
-        $roleId = $escalated ? $step->escalate_to_role_id : $step->role_id;
+        $roleId = $escalated ? ($step['escalate_to_role_id'] ?? null) : $step['role_id'];
 
         return $roleId !== null && $approver->roles()->whereKey($roleId)->exists();
     }

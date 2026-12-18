@@ -1,13 +1,22 @@
 <?php
 
+use App\Enums\LocationKind;
 use App\Enums\Permission;
+use App\Enums\StockStatus;
+use App\Enums\StockTransactionType;
 use App\Models\Customer;
+use App\Models\Location;
 use App\Models\Permission as PermissionModel;
 use App\Models\Role;
+use App\Models\Sku;
 use App\Models\User;
+use App\Models\Warehouse;
+use App\Support\Stock\LedgerLine;
+use App\Support\Stock\StockPoster;
 use App\Support\Tenancy\CurrentCustomer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /*
@@ -85,4 +94,41 @@ function userWithPermissions(array $permissions, ?Customer $customer = null): Us
     });
 
     return $user;
+}
+
+/**
+ * A warehouse with one bin and one SKU, for stock tests.
+ *
+ * @return array{warehouse: Warehouse, bin: Location, sku: Sku}
+ */
+function stockSetup(Customer $customer): array
+{
+    return asCustomer($customer, function () {
+        $warehouse = Warehouse::factory()->create();
+
+        return [
+            'warehouse' => $warehouse,
+            'bin' => Location::factory()->for($warehouse)->create(['code' => 'A-01-01']),
+            'sku' => Sku::factory()->create(),
+        ];
+    });
+}
+
+/**
+ * Put stock into a location as an opening balance, posted by the given user.
+ */
+function stockUp(User $user, Location $location, Sku $sku, string $quantity, StockStatus $status = StockStatus::Available, ?int $lotId = null): void
+{
+    test()->actingAs($user);
+
+    asCustomer($user->customer, function () use ($location, $sku, $quantity, $status, $lotId) {
+        $line = new LedgerLine($location, $sku->id, $quantity, $status, $lotId);
+
+        app(StockPoster::class)->post(
+            StockTransactionType::OpeningBalance,
+            $location->warehouse,
+            [$line, $line->opposite($location->warehouse->locationOfKind(LocationKind::Adjustment))],
+            (string) Str::uuid(),
+        );
+    });
 }

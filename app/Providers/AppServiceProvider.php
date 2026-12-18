@@ -7,6 +7,7 @@ use App\Models\Customer;
 use App\Models\Product;
 use App\Models\Role;
 use App\Models\Sku;
+use App\Models\StockTransaction;
 use App\Models\Store;
 use App\Models\User;
 use App\Models\Warehouse;
@@ -54,6 +55,7 @@ class AppServiceProvider extends ServiceProvider
             'product' => Product::class,
             'sku' => Sku::class,
             'store' => Store::class,
+            'stock_transaction' => StockTransaction::class,
         ]);
 
         // Every customer-owned table starts with this column; the foreign key also indexes it.
