@@ -1,13 +1,20 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useDisplay } from 'vuetify';
 import { mdiChevronDoubleLeft, mdiChevronDoubleRight, mdiChevronRight, mdiLogout, mdiWarehouse } from '@mdi/js';
 import { useAuthStore } from '../stores/auth';
+import { useInboxStore } from '../stores/inbox';
 import { initials } from '../lib/format';
 import { navigation } from './navigation';
 
 const auth = useAuthStore();
+const inbox = useInboxStore();
+
+// Keep the approvals badge current while the app is open.
+inbox.refresh();
+const inboxTimer = setInterval(() => inbox.refresh(), 60_000);
+onBeforeUnmount(() => clearInterval(inboxTimer));
 const route = useRoute();
 const router = useRouter();
 const { mdAndUp } = useDisplay();
@@ -61,7 +68,11 @@ async function signOut() {
                     :prepend-icon="item.icon"
                     :title="item.title"
                     rounded="lg"
-                />
+                >
+                    <template v-if="item.badge === 'inbox' && inbox.count" #append>
+                        <v-badge :content="inbox.count" color="warning" inline />
+                    </template>
+                </v-list-item>
             </template>
         </v-list>
 

@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\Permission;
+use App\Http\Controllers\Api\ApprovalController;
 use App\Http\Controllers\Api\ApprovalRuleController;
 use App\Http\Controllers\Api\AuditLogController;
 use App\Http\Controllers\Api\ImportController;
@@ -152,4 +153,10 @@ Route::middleware(['auth:sanctum', 'customer'])->group(function () {
         Route::post('/returns', [StockReturnController::class, 'store'])->name('returns.store');
         Route::post('/returns/{stockReturn}/disposition', [StockReturnController::class, 'propose'])->name('returns.propose');
     });
+
+    // Approvals: anyone can open their inbox; whether they may decide is checked per request.
+    Route::get('/approvals/inbox', [ApprovalController::class, 'inbox'])->name('approvals.inbox');
+    Route::get('/approvals/inbox/count', [ApprovalController::class, 'count'])->name('approvals.count');
+    Route::post('/approvals/{approvalRequest}/decide', [ApprovalController::class, 'decide'])->name('approvals.decide');
+    Route::get('/approvals', [ApprovalController::class, 'index'])->middleware('can:'.Permission::ApprovalsView->value)->name('approvals.index');
 });
