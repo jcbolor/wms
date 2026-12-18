@@ -14,3 +14,9 @@ Schedule::command('warepro:verify-ledger --notify')->dailyAt('02:15')->onOneServ
 
 // Approval steps past their time limit are announced to their escalation role.
 Schedule::command('warepro:notify-overdue-approvals')->everyFifteenMinutes()->onOneServer()->withoutOverlapping();
+
+// Daily database backup to the disks in BACKUP_DISKS, with old copies cleaned up first and a
+// morning check that a recent backup exists (problems are emailed to BACKUP_NOTIFY_EMAIL).
+Schedule::command('backup:clean')->dailyAt('01:30')->onOneServer();
+Schedule::command('backup:run --only-db')->dailyAt('01:45')->onOneServer()->withoutOverlapping();
+Schedule::command('backup:monitor')->dailyAt('08:10')->onOneServer();
