@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
-import { mdiMagnify, mdiPencilOutline, mdiPlus, mdiWarehouse } from '@mdi/js';
+import { mdiMagnify, mdiPencilOutline, mdiPlus, mdiPrinterOutline, mdiWarehouse } from '@mdi/js';
 import PageHeader from '../../components/PageHeader.vue';
 import FormDialog from '../../components/FormDialog.vue';
 import http from '../../plugins/http';
@@ -10,6 +10,7 @@ import { useNotifyStore } from '../../stores/notify';
 import { useForm } from '../../composables/useForm';
 import { errorMessage } from '../../lib/errors';
 import SuggestField from '../../components/SuggestField.vue';
+import { barcodeSvg, escapeHtml, printLabels } from '../../lib/labels';
 
 const auth = useAuthStore();
 const notify = useNotifyStore();
@@ -28,6 +29,16 @@ const search = ref(route.query.search ?? '');
 const kind = ref(null);
 const page = ref(1);
 const itemsPerPage = ref(50);
+const selected = ref([]);
+
+/** One label per chosen bin: its code in large print and as a barcode, for scanning at the shelf. */
+function printBinLabels() {
+    const bins = selected.value;
+    printLabels(`Bin labels · ${warehouse.value?.code ?? ''}`, () => Promise.all(bins.map(async (bin) => `
+        <div class="code">${escapeHtml(bin.code)}</div>${await barcodeSvg(bin.code, { height: 48 })}
+        <p class="small">${escapeHtml(warehouse.value?.code ?? '')}${bin.zone ? ` · Zone ${escapeHtml(bin.zone)}` : ''}</p>`)), { width: '70mm', height: '35mm' })
+        .then((opened) => opened || notify.error('Allow pop-ups for this site to print labels.'));
+}
 
 const kinds = [
     { value: 'bin', title: 'Bin' },
@@ -71,6 +82,8 @@ async function loadLocations() {
 }
 
 let timer;
+// Labels are printed per warehouse, so a choice does not carry over to another one.
+watch(warehouseId, () => (selected.value = []));
 watch([search, kind, warehouseId], () => {
     clearTimeout(timer);
     timer = setTimeout(() => (page.value === 1 ? loadLocations() : (page.value = 1)), 250);
@@ -121,14 +134,18 @@ onMounted(() => loadWarehouses(route.query.warehouse ? Number(route.query.wareho
 
             <v-card>
                 <div class="d-flex flex-wrap align-center ga-3 pa-4">
-                    <v-text-field v-model="search" :prepend-inner-icon="mdiMagnify" placeholder="Search code or zone" density="compact" hide-details clearable style="min-width: 220px; max-width: 320px" />
-                    <v-select v-model="kind" :items="kinds" placeholder="Any type" density="compact" hide-details clearable style="max-width: 220px" />
+                    <v-text-field v-model="search" :prepend-inner-icon="mdiMagnify" placeholder="Search code or zone" density="compact" hide-details clearable style="flex: 0 1 300px; min-width: 200px" />
+                    <v-select v-model="kind" :items="kinds" placeholder="Any type" density="compact" hide-details clearable style="flex: 0 0 200px" />
                     <v-spacer />
+                    <v-btn v-if="selected.length" variant="tonal" color="primary" :prepend-icon="mdiPrinterOutline" @click="printBinLabels">Print {{ selected.length }} label{{ selected.length === 1 ? '' : 's' }}</v-btn>
                     <v-btn v-if="canManage" variant="text" color="primary" :prepend-icon="mdiPencilOutline" @click="warehouseForm.edit(warehouse)">Edit warehouse</v-btn>
                     <v-btn v-if="canManage" color="primary" :prepend-icon="mdiPlus" @click="locationForm.edit()">Add location</v-btn>
                 </div>
                 <v-divider />
                 <v-data-table-server
+                    v-model="selected"
+                    show-select
+                    return-object
                     v-model:page="page"
                     v-model:items-per-page="itemsPerPage"
                     :headers="headers"

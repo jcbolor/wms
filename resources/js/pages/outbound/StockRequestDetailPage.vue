@@ -14,6 +14,7 @@ import { errorMessage } from '../../lib/errors';
 import { formatDate, formatDateTime, formatDecimal, newKey } from '../../lib/format';
 import { stockRequestStatusColor } from '../../lib/statuses';
 import SuggestField from '../../components/SuggestField.vue';
+import { barcodeSvg, escapeHtml, printLabels } from '../../lib/labels';
 
 const route = useRoute();
 const router = useRouter();
@@ -184,18 +185,13 @@ async function cancelRequest() {
     }
 }
 
-/** Names typed by users go into the label's HTML, so they are escaped. */
-function escapeHtml(value) {
-    return String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
-}
-
 function printLabel(pkg) {
-    const label = window.open('', '_blank', 'width=420,height=320');
-    label.document.write(`<html><head><title>${escapeHtml(pkg.package_no)}</title><style>body{font-family:system-ui,sans-serif;margin:16px}h1{font-size:34px;margin:0 0 8px;letter-spacing:2px}p{margin:4px 0;font-size:14px}</style></head><body>
-        <h1>${escapeHtml(pkg.package_no)}</h1><p><strong>${escapeHtml(request.value.store.name)}</strong></p><p>${escapeHtml(request.value.store.address)}</p>
-        <p>Request ${escapeHtml(request.value.request_no)} · ${pkg.items.length} item lines</p></body></html>`);
-    label.document.close();
-    label.print();
+    const { store, request_no: requestNo } = request.value;
+    printLabels(pkg.package_no, async () => [
+        `<div class="code">${escapeHtml(pkg.package_no)}</div>${await barcodeSvg(pkg.package_no)}
+         <p class="small"><strong>${escapeHtml(store.name)}</strong></p><p class="small">${escapeHtml(store.address)}</p>
+         <p class="small">Request ${escapeHtml(requestNo)} · ${pkg.items.length} item line${pkg.items.length === 1 ? '' : 's'}</p>`,
+    ], { width: '100mm', height: '70mm' }).then((opened) => opened || notify.error('Allow pop-ups for this site to print labels.'));
 }
 
 onMounted(load);

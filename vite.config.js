@@ -81,6 +81,9 @@ export default defineConfig({
                 codeSplitting: {
                     groups: [
                         { name: 'vuetify', test: /node_modules[\\/]vuetify/ },
+                        // Loaded only when the camera or a label is first used, never on page load.
+                        { name: 'zxing', test: /node_modules[\\/]@zxing/ },
+                        { name: 'jsbarcode', test: /node_modules[\\/]jsbarcode/ },
                         { name: 'vendor', test: /node_modules/ },
                     ],
                 },
