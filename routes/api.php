@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\MasterData\SkuLookupController;
 use App\Http\Controllers\Api\MasterData\WarehouseController;
 use App\Http\Controllers\Api\Outbound\StockRequestController;
 use App\Http\Controllers\Api\PermissionController;
+use App\Http\Controllers\Api\Returns\StockReturnController;
 use App\Http\Controllers\Api\RoleController;
 use App\Http\Controllers\Api\ScanController;
 use App\Http\Controllers\Api\Settings\AdjustmentReasonController;
@@ -143,4 +144,12 @@ Route::middleware(['auth:sanctum', 'customer'])->group(function () {
     Route::post('/packages/{package}/verify', [StockRequestController::class, 'verify'])->middleware('can:'.Permission::PackingVerify->value)->name('packages.verify');
     Route::post('/stock-requests/{stockRequest}/dispatch', [StockRequestController::class, 'dispatch'])->middleware('can:'.Permission::DispatchPerform->value)->name('stock-requests.dispatch');
     Route::post('/packages/{package}/receive', [StockRequestController::class, 'receive'])->middleware('can:'.Permission::DeliveriesConfirm->value)->name('packages.receive');
+
+    // Returns
+    Route::get('/returns', [StockReturnController::class, 'index'])->name('returns.index');
+    Route::get('/returns/{stockReturn}', [StockReturnController::class, 'show'])->name('returns.show');
+    Route::middleware('can:'.Permission::ReturnsReceive->value)->group(function () {
+        Route::post('/returns', [StockReturnController::class, 'store'])->name('returns.store');
+        Route::post('/returns/{stockReturn}/disposition', [StockReturnController::class, 'propose'])->name('returns.propose');
+    });
 });

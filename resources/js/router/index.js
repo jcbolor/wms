@@ -77,6 +77,12 @@ const routes = [
                 meta: { title: 'Stock request', section: 'Outbound', permission: ['stock_requests.view', 'stock_requests.create', 'picking.perform', 'packing.perform', 'packing.verify', 'dispatch.perform'] },
             },
             {
+                path: 'returns',
+                name: 'returns',
+                component: () => import('../pages/returns/ReturnsPage.vue'),
+                meta: { title: 'Returns', section: 'Outbound', permission: ['returns.receive', 'stock.view', 'approvals.view'] },
+            },
+            {
                 path: 'master/products',
                 name: 'products',
                 component: () => import('../pages/master/ProductsPage.vue'),

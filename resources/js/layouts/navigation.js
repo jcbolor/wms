@@ -1,5 +1,6 @@
 import {
     mdiAccountGroupOutline,
+    mdiKeyboardReturn,
     mdiStorefrontOutline,
     mdiClipboardListOutline,
     mdiPlusMinusVariant,
@@ -41,6 +42,7 @@ export const navigation = [
         title: 'Outbound',
         items: [
             { title: 'Stock requests', icon: mdiStorefrontOutline, to: { name: 'stock-requests' }, permission: ['stock_requests.view', 'stock_requests.create', 'picking.perform', 'packing.perform', 'packing.verify', 'dispatch.perform'] },
+            { title: 'Returns', icon: mdiKeyboardReturn, to: { name: 'returns' }, permission: ['returns.receive', 'stock.view', 'approvals.view'] },
         ],
     },
     {

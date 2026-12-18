@@ -12,6 +12,7 @@ use App\Models\Role;
 use App\Models\Sku;
 use App\Models\StockRequest;
 use App\Models\StockRequestLine;
+use App\Models\StockReturn;
 use App\Models\StockTransaction;
 use App\Models\Store;
 use App\Models\TransferRequest;
@@ -68,6 +69,7 @@ class AppServiceProvider extends ServiceProvider
             'cycle_count' => CycleCount::class,
             'stock_request' => StockRequest::class,
             'stock_request_line' => StockRequestLine::class,
+            'stock_return' => StockReturn::class,
         ]);
 
         // Every customer-owned table starts with this column; the foreign key also indexes it.
