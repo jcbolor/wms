@@ -14,7 +14,7 @@ const router = useRouter();
 
 const icons = {
     approvals: mdiInboxArrowDownOutline, to_count: mdiTruckDeliveryOutline, to_check: mdiClipboardCheckOutline, dock: mdiTrayArrowDown,
-    transfers: mdiSwapHorizontal, to_pick: mdiPackageVariantClosed, to_pack: mdiPackageVariantClosed, to_dispatch: mdiTruckFastOutline,
+    transfers: mdiSwapHorizontal, to_pick: mdiPackageVariantClosed, to_pack: mdiPackageVariantClosed, to_verify: mdiClipboardCheckOutline, to_dispatch: mdiTruckFastOutline,
     to_confirm: mdiStorefrontOutline, counts: mdiClipboardListOutline, returns: mdiKeyboardReturn,
 };
 const levelColor = { danger: 'error', warning: 'warning', info: 'primary' };

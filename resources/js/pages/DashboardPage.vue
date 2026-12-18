@@ -53,6 +53,7 @@ const icons = {
     transfers: mdiSwapHorizontal,
     to_pick: mdiPackageVariantClosed,
     to_pack: mdiPackageVariantClosed,
+    to_verify: mdiClipboardCheckOutline,
     to_dispatch: mdiTruckFastOutline,
     to_confirm: mdiStorefrontOutline,
     counts: mdiClipboardListOutline,

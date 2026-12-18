@@ -4,6 +4,7 @@ namespace App\Support\Dashboard;
 
 use App\Enums\CycleCountStatus;
 use App\Enums\LocationKind;
+use App\Enums\PackageStatus;
 use App\Enums\Permission;
 use App\Enums\ReceiptStatus;
 use App\Enums\RequestStatus;
@@ -11,6 +12,7 @@ use App\Enums\ReturnStatus;
 use App\Enums\StockRequestStatus;
 use App\Enums\StockStatus;
 use App\Models\CycleCount;
+use App\Models\Package;
 use App\Models\Receipt;
 use App\Models\StockBalance;
 use App\Models\StockRequest;
@@ -50,16 +52,21 @@ class WorkQueue
                 $overdue ? ['text' => "{$overdue} overdue", 'level' => 'danger'] : null);
         }
 
+        // Checks, recounts and verifications are for a second person, so the one who did
+        // the first step is never asked to do them.
+        $notMine = fn (string $column) => fn ($query) => $query->whereNull($column)->orWhere($column, '!=', $user->id);
+
         $queries = [
             [Permission::ReceivingPerform, 'to_count', 'receipt to count', 'receipts to count', Receipt::query()->where('status', ReceiptStatus::Draft), 'created_at', ['name' => 'receipts', 'query' => ['status' => 'draft']]],
-            [Permission::ReceivingCheck, 'to_check', 'receipt to check', 'receipts to check', Receipt::query()->where('status', ReceiptStatus::Counted), 'received_at', ['name' => 'receipts', 'query' => ['status' => 'counted']]],
+            [Permission::ReceivingCheck, 'to_check', 'receipt to check', 'receipts to check', Receipt::query()->where('status', ReceiptStatus::Counted)->where($notMine('received_by')), 'received_at', ['name' => 'receipts', 'query' => ['status' => 'counted']]],
             [Permission::PutawayPerform, 'dock', 'line waiting on the dock', 'lines waiting on the dock', StockBalance::query()->whereHas('location', fn ($query) => $query->where('kind', LocationKind::Dock))->where('stock_status', StockStatus::Available)->where('quantity', '>', 0), 'stocked_at', ['name' => 'putaway']],
             [Permission::TransfersPerform, 'transfers', 'transfer to carry out', 'transfers to carry out', TransferRequest::query()->where('status', RequestStatus::Approved), 'updated_at', ['name' => 'transfers', 'query' => ['status' => 'approved']]],
             [Permission::PickingPerform, 'to_pick', 'request to pick', 'requests to pick', StockRequest::query()->whereIn('status', [StockRequestStatus::Allocated, StockRequestStatus::Picking]), 'allocated_at', ['name' => 'stock-requests', 'query' => ['status' => 'allocated,picking']]],
             [Permission::PackingPerform, 'to_pack', 'request to pack', 'requests to pack', StockRequest::query()->where('status', StockRequestStatus::Picked), 'picked_at', ['name' => 'stock-requests', 'query' => ['status' => 'picked']]],
+            [Permission::PackingVerify, 'to_verify', 'box to verify', 'boxes to verify', Package::query()->where('status', PackageStatus::Sealed)->where('packed_by', '!=', $user->id), 'created_at', ['name' => 'stock-requests', 'query' => ['status' => 'picked']]],
             [Permission::DispatchPerform, 'to_dispatch', 'request ready to dispatch', 'requests ready to dispatch', StockRequest::query()->where('status', StockRequestStatus::Packed), 'packed_at', ['name' => 'stock-requests', 'query' => ['status' => 'packed']]],
             [Permission::DeliveriesConfirm, 'to_confirm', 'delivery to confirm', 'deliveries to confirm', StockRequest::query()->where('status', StockRequestStatus::Dispatched), 'dispatched_at', ['name' => 'stock-requests', 'query' => ['status' => 'dispatched']]],
-            [Permission::CountsPerform, 'counts', 'count to do', 'counts to do', CycleCount::query()->whereIn('status', [CycleCountStatus::Open, CycleCountStatus::Recount]), 'created_at', ['name' => 'cycle-counts', 'query' => ['status' => 'open,recount']]],
+            [Permission::CountsPerform, 'counts', 'count to do', 'counts to do', CycleCount::query()->where(fn ($query) => $query->where('status', CycleCountStatus::Open)->orWhere(fn ($query) => $query->where('status', CycleCountStatus::Recount)->where($notMine('counted_by')))), 'created_at', ['name' => 'cycle-counts', 'query' => ['status' => 'open,recount']]],
             [Permission::ReturnsReceive, 'returns', 'return to decide', 'returns to decide', StockReturn::query()->where('status', ReturnStatus::AwaitingDisposition), 'received_at', ['name' => 'returns']],
         ];
 
