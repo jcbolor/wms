@@ -29,7 +29,7 @@ class SkuImport implements ImportDefinition
 
     public function headings(): array
     {
-        return ['product_code', 'product_name', 'brand', 'category', 'sku_code', 'color', 'size', 'base_unit', 'base_barcode', 'pack_unit', 'pack_factor', 'pack_barcode'];
+        return ['product_code', 'product_name', 'description', 'brand', 'category', 'sku_code', 'color', 'size', 'base_unit', 'base_barcode', 'pack_unit', 'pack_factor', 'pack_barcode'];
     }
 
     public function rules(): array
@@ -37,6 +37,7 @@ class SkuImport implements ImportDefinition
         return [
             'product_code' => ['required', 'max:50'],
             'product_name' => ['required', 'string', 'max:255'],
+            'description' => ['required', 'string', 'max:2000'],
             'brand' => ['nullable', 'string', 'max:100'],
             'category' => ['nullable', 'string', 'max:100'],
             'sku_code' => ['required', 'max:60'],
@@ -83,7 +84,7 @@ class SkuImport implements ImportDefinition
         foreach ($rows as $row) {
             $product = Product::query()->updateOrCreate(
                 ['code' => (string) $row['product_code']],
-                ['name' => $row['product_name'], 'brand' => $row['brand'] ?? null, 'category' => $row['category'] ?? null],
+                ['name' => $row['product_name'], 'description' => $row['description'], 'brand' => $row['brand'] ?? null, 'category' => $row['category'] ?? null],
             );
 
             $baseUnitId = $this->units()[strtoupper((string) $row['base_unit'])];

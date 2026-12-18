@@ -65,10 +65,11 @@ class ProductController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'brand' => ['nullable', 'string', 'max:100'],
             'category' => ['nullable', 'string', 'max:100'],
-            'description' => ['nullable', 'string', 'max:2000'],
+            'description' => ['required', 'string', 'max:2000'],
             'is_active' => ['boolean'],
         ], [
             'code.unique' => 'Another product already uses this code.',
+            'description.required' => 'Enter a description.',
         ]);
     }
 }

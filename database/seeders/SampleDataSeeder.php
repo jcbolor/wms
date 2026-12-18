@@ -48,7 +48,7 @@ class SampleDataSeeder extends Seeder
                 ['SMP-HLM-01', 'Sample cycling helmet', 'Helmets', [['SMP-HLM-01-BLK-M', 'Black', 'M'], ['SMP-HLM-01-BLK-L', 'Black', 'L']]],
             ];
             foreach ($samples as [$code, $name, $category, $skus]) {
-                $product = Product::create(['code' => $code, 'name' => $name, 'brand' => 'Sample brand', 'category' => $category]);
+                $product = Product::create(['code' => $code, 'name' => $name, 'description' => "{$name} for testing", 'brand' => 'Sample brand', 'category' => $category]);
                 foreach ($skus as $index => [$skuCode, $color, $size]) {
                     $sku = $product->skus()->create(['code' => $skuCode, 'color' => $color, 'size' => $size, 'base_uom_id' => $units['PC']->id]);
                     $sku->units()->create(['uom_id' => $units['PC']->id, 'factor' => 1, 'barcode' => sprintf('480000%07d', crc32($skuCode) % 10000000)]);

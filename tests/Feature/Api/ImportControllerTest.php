@@ -30,8 +30,8 @@ beforeEach(function () {
 
 it('reports every bad row with its spreadsheet row number and saves nothing', function () {
     $file = skuSheet([
-        ['P1', 'Sunglasses', 'Brand', 'Eyewear', 'S1', 'Black', '', 'PC', '0480001', 'CTN', 12, '0480002'],
-        ['P1', 'Sunglasses', 'Brand', 'Eyewear', 'S2', 'White', '', 'XX', '', '', '', ''],
+        ['P1', 'Sunglasses', 'Sport sunglasses', 'Brand', 'Eyewear', 'S1', 'Black', '', 'PC', '0480001', 'CTN', 12, '0480002'],
+        ['P1', 'Sunglasses', 'Sport sunglasses', 'Brand', 'Eyewear', 'S2', 'White', '', 'XX', '', '', '', ''],
     ]);
 
     $this->actingAs($this->importer)->post('/api/imports/skus', ['file' => $file, 'commit' => true], ['Accept' => 'application/json'])
@@ -45,8 +45,8 @@ it('reports every bad row with its spreadsheet row number and saves nothing', fu
 
 it('imports products, SKUs and pack levels when every row passes', function () {
     $file = skuSheet([
-        ['P1', 'Sunglasses', 'Brand', 'Eyewear', 'S1', 'Black', '', 'PC', '0480001', 'CTN', 12, '0480002'],
-        ['P1', 'Sunglasses', 'Brand', 'Eyewear', 'S2', 'White', '', 'PC', '0480003', '', '', ''],
+        ['P1', 'Sunglasses', 'Sport sunglasses', 'Brand', 'Eyewear', 'S1', 'Black', '', 'PC', '0480001', 'CTN', 12, '0480002'],
+        ['P1', 'Sunglasses', 'Sport sunglasses', 'Brand', 'Eyewear', 'S2', 'White', '', 'PC', '0480003', '', '', ''],
     ]);
 
     $this->actingAs($this->importer)->post('/api/imports/skus', ['file' => $file, 'commit' => true], ['Accept' => 'application/json'])
@@ -62,8 +62,8 @@ it('imports products, SKUs and pack levels when every row passes', function () {
 
 it('flags a SKU that appears twice in the file', function () {
     $file = skuSheet([
-        ['P1', 'Sunglasses', '', '', 'S1', '', '', 'PC', '', '', '', ''],
-        ['P1', 'Sunglasses', '', '', 'S1', '', '', 'PC', '', '', '', ''],
+        ['P1', 'Sunglasses', 'Sport sunglasses', '', '', 'S1', '', '', 'PC', '', '', '', ''],
+        ['P1', 'Sunglasses', 'Sport sunglasses', '', '', 'S1', '', '', 'PC', '', '', '', ''],
     ]);
 
     $this->actingAs($this->importer)->post('/api/imports/skus', ['file' => $file], ['Accept' => 'application/json'])
@@ -73,4 +73,15 @@ it('flags a SKU that appears twice in the file', function () {
 
 it('returns 404 for an unknown import type', function () {
     $this->actingAs($this->importer)->getJson('/api/imports/unknown/template')->assertNotFound();
+});
+
+it('requires a description for every product row', function () {
+    $file = skuSheet([
+        ['P1', 'Sunglasses', '', 'Brand', 'Eyewear', 'S1', 'Black', '', 'PC', '', '', '', ''],
+    ]);
+
+    $this->actingAs($this->importer)->post('/api/imports/skus', ['file' => $file], ['Accept' => 'application/json'])
+        ->assertOk()
+        ->assertJsonPath('data.errors.0.row', 2)
+        ->assertJsonPath('data.errors.0.messages.0', 'The description field is required.');
 });

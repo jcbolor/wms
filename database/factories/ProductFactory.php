@@ -22,6 +22,7 @@ class ProductFactory extends Factory
             'name' => ucfirst(fake()->words(2, true)),
             'brand' => fake()->company(),
             'category' => fake()->word(),
+            'description' => fake()->sentence(),
             'is_active' => true,
         ];
     }
