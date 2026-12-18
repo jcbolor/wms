@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { mdiFileExcelOutline, mdiMagnify } from '@mdi/js';
 import PageHeader from '../../components/PageHeader.vue';
 import SkuPicker from '../../components/SkuPicker.vue';
+import DateRangeField from '../../components/DateRangeField.vue';
 import http from '../../plugins/http';
 import { useAuthStore } from '../../stores/auth';
 import { useNotifyStore } from '../../stores/notify';
@@ -134,8 +135,7 @@ watch([report, group, search, skuId, from, to, warehouseId], () => {
                 </template>
                 <template v-else-if="report === 'movements'">
                     <SkuPicker v-model="skuId" label="SKU" density="compact" placeholder="Any SKU" persistent-placeholder hide-details clearable style="flex: 1 1 280px; min-width: 220px; max-width: 360px" />
-                    <v-text-field v-model="from" type="date" label="From" density="compact" hide-details style="flex: 0 0 170px" />
-                    <v-text-field v-model="to" type="date" label="To" density="compact" hide-details style="flex: 0 0 170px" />
+                    <DateRangeField v-model:from="from" v-model:to="to" style="flex: 0 1 280px; min-width: 240px" />
                 </template>
             </div>
             <v-divider />

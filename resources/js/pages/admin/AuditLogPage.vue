@@ -1,12 +1,13 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue';
-import { mdiCalendarOutline, mdiLockOutline } from '@mdi/js';
+import { mdiLockOutline } from '@mdi/js';
 import PageHeader from '../../components/PageHeader.vue';
 import http from '../../plugins/http';
 import { useAuthStore } from '../../stores/auth';
 import { useNotifyStore } from '../../stores/notify';
 import { errorMessage } from '../../lib/errors';
 import { formatDateTime, timeAgo } from '../../lib/format';
+import DateRangeField from '../../components/DateRangeField.vue';
 
 const auth = useAuthStore();
 const notify = useNotifyStore();
@@ -134,8 +135,7 @@ onMounted(async () => {
                     clearable
                     style="min-width: 200px; max-width: 260px"
                 />
-                <v-text-field v-model="filters.from" type="date" label="From" density="compact" hide-details :prepend-inner-icon="mdiCalendarOutline" style="max-width: 200px" />
-                <v-text-field v-model="filters.to" type="date" label="To" density="compact" hide-details :prepend-inner-icon="mdiCalendarOutline" style="max-width: 200px" />
+                <DateRangeField v-model:from="filters.from" v-model:to="filters.to" style="flex: 0 1 280px; min-width: 240px" />
                 <v-btn v-if="hasFilters" variant="text" color="primary" @click="clearFilters">Clear filters</v-btn>
             </div>
             <v-divider />
