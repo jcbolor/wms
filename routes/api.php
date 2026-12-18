@@ -31,12 +31,14 @@ use App\Http\Controllers\Api\Settings\RetailStoreController;
 use App\Http\Controllers\Api\Settings\SettingsController;
 use App\Http\Controllers\Api\Settings\UnitController;
 use App\Http\Controllers\Api\UserController;
+use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Resources\CurrentUserResource;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth:sanctum', 'customer'])->group(function () {
     Route::get('/user', fn (Request $request) => new CurrentUserResource($request->user()->load(['customer', 'roles'])));
+    Route::put('/user/password', [PasswordController::class, 'update'])->middleware('throttle:6,1')->name('user.password');
 
     Route::get('/users', [UserController::class, 'index'])->middleware('can:'.Permission::UsersView->value)->name('users.index');
     Route::get('/users/{user}', [UserController::class, 'show'])->middleware('can:'.Permission::UsersView->value)->name('users.show');

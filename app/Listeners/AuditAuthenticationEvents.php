@@ -7,9 +7,10 @@ use App\Support\Audit\AuditLogger;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
+use Illuminate\Auth\Events\PasswordReset;
 
 /**
- * Records sign-ins, sign-outs and failed sign-ins in the user's customer audit log.
+ * Records sign-ins, sign-outs, failed sign-ins and password resets in the user's customer audit log.
  *
  * A failed attempt for an email that matches no user has no customer to log against,
  * so it is only rate limited, not recorded.
@@ -35,6 +36,13 @@ class AuditAuthenticationEvents
     {
         if ($event->user instanceof User) {
             $this->auditLogger->record('auth.logout', $event->user->customer_id, $event->user, userId: $event->user->id);
+        }
+    }
+
+    public function handlePasswordReset(PasswordReset $event): void
+    {
+        if ($event->user instanceof User) {
+            $this->auditLogger->record('auth.password_reset', $event->user->customer_id, $event->user, userId: $event->user->id);
         }
     }
 

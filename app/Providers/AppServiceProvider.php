@@ -19,6 +19,7 @@ use App\Models\TransferRequest;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Support\Tenancy\CurrentCustomer;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Schema\Blueprint;
@@ -51,6 +52,10 @@ class AppServiceProvider extends ServiceProvider
         DB::prohibitDestructiveCommands($this->app->isProduction());
 
         Vite::prefetch(concurrency: 3);
+
+        // The emailed link opens the app's own reset page. The email address is typed there,
+        // not carried in the link, so it never sits in browser history or server logs.
+        ResetPassword::createUrlUsing(fn (User $user, string $token): string => url("/reset-password/{$token}"));
 
         // Short, stable names in polymorphic columns (audit log, API tokens) instead of class names.
         Relation::enforceMorphMap([

@@ -3,11 +3,12 @@ import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useDisplay } from 'vuetify';
 import {
-    mdiChevronDoubleLeft, mdiChevronDoubleRight, mdiChevronDown, mdiLogout, mdiMagnify, mdiWarehouse, mdiWeatherNight, mdiWhiteBalanceSunny,
+    mdiChevronDoubleLeft, mdiChevronDoubleRight, mdiChevronDown, mdiLockReset, mdiLogout, mdiMagnify, mdiWarehouse, mdiWeatherNight, mdiWhiteBalanceSunny,
 } from '@mdi/js';
 import GlobalSearch from '../components/topbar/GlobalSearch.vue';
 import NotificationsMenu from '../components/topbar/NotificationsMenu.vue';
 import CalendarMenu from '../components/topbar/CalendarMenu.vue';
+import ChangePasswordDialog from '../components/auth/ChangePasswordDialog.vue';
 import { useAuthStore } from '../stores/auth';
 import { useInboxStore } from '../stores/inbox';
 import { useThemeMode } from '../composables/useThemeMode';
@@ -31,6 +32,7 @@ const { isDark, set: setTheme } = useThemeMode();
 const drawer = ref(null);
 const rail = ref(false);
 const searchOpen = ref(false);
+const passwordOpen = ref(false);
 
 const sections = computed(() => navigation
     .map((section) => ({ ...section, items: section.items.filter((item) => !item.permission || auth.canAny([item.permission].flat())) }))
@@ -122,6 +124,7 @@ async function signOut() {
                     <v-divider />
                     <v-list density="compact" class="py-1">
                         <v-list-item class="d-sm-none" :prepend-icon="isDark ? mdiWhiteBalanceSunny : mdiWeatherNight" :title="isDark ? 'Light theme' : 'Dark theme'" @click="setTheme(isDark ? 'light' : 'dark')" />
+                        <v-list-item :prepend-icon="mdiLockReset" title="Change password" @click="passwordOpen = true" />
                         <v-list-item :prepend-icon="mdiLogout" title="Sign out" @click="signOut" />
                     </v-list>
                 </v-card>
@@ -138,6 +141,8 @@ async function signOut() {
             </router-view>
         </v-container>
     </v-main>
+
+    <ChangePasswordDialog v-model="passwordOpen" />
 
     <v-dialog v-model="searchOpen" fullscreen transition="dialog-bottom-transition">
         <v-card>
