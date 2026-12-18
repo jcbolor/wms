@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useDisplay } from 'vuetify';
 import {
-    mdiChevronDoubleLeft, mdiChevronDoubleRight, mdiChevronDown, mdiLockReset, mdiLogout, mdiMagnify, mdiWarehouse, mdiWeatherNight, mdiWhiteBalanceSunny,
+    mdiChevronDoubleLeft, mdiChevronDoubleRight, mdiChevronDown, mdiExportVariant, mdiLockReset, mdiLogout, mdiMonitorArrowDown, mdiMagnify, mdiWarehouse, mdiWeatherNight, mdiWhiteBalanceSunny,
 } from '@mdi/js';
 import GlobalSearch from '../components/topbar/GlobalSearch.vue';
 import NotificationsMenu from '../components/topbar/NotificationsMenu.vue';
@@ -12,6 +12,7 @@ import ChangePasswordDialog from '../components/auth/ChangePasswordDialog.vue';
 import { useAuthStore } from '../stores/auth';
 import { useInboxStore } from '../stores/inbox';
 import { useThemeMode } from '../composables/useThemeMode';
+import { usePwaInstall } from '../composables/usePwaInstall';
 import { initials } from '../lib/format';
 import { navigation } from './navigation';
 
@@ -33,6 +34,16 @@ const drawer = ref(null);
 const rail = ref(false);
 const searchOpen = ref(false);
 const passwordOpen = ref(false);
+const { canInstall, needsIosSteps, install } = usePwaInstall();
+const iosStepsOpen = ref(false);
+
+function installApp() {
+    if (needsIosSteps.value) {
+        iosStepsOpen.value = true;
+    } else {
+        install();
+    }
+}
 
 const sections = computed(() => navigation
     .map((section) => ({ ...section, items: section.items.filter((item) => !item.permission || auth.canAny([item.permission].flat())) }))
@@ -124,6 +135,7 @@ async function signOut() {
                     <v-divider />
                     <v-list density="compact" class="py-1">
                         <v-list-item class="d-sm-none" :prepend-icon="isDark ? mdiWhiteBalanceSunny : mdiWeatherNight" :title="isDark ? 'Light theme' : 'Dark theme'" @click="setTheme(isDark ? 'light' : 'dark')" />
+                        <v-list-item v-if="canInstall" :prepend-icon="mdiMonitorArrowDown" title="Install app" subtitle="Open WarePro like any other app" @click="installApp" />
                         <v-list-item :prepend-icon="mdiLockReset" title="Change password" @click="passwordOpen = true" />
                         <v-list-item :prepend-icon="mdiLogout" title="Sign out" @click="signOut" />
                     </v-list>
@@ -143,6 +155,23 @@ async function signOut() {
     </v-main>
 
     <ChangePasswordDialog v-model="passwordOpen" />
+
+    <v-dialog v-model="iosStepsOpen" max-width="420">
+        <v-card rounded="lg">
+            <v-card-item>
+                <v-card-title class="text-title-large font-weight-bold text-primary">Install on iPhone or iPad</v-card-title>
+                <v-card-subtitle>Safari installs apps from its Share menu.</v-card-subtitle>
+            </v-card-item>
+            <v-card-text>
+                <ol class="pl-5 text-body-large" style="line-height: 2">
+                    <li>Tap the <strong>Share</strong> button <v-icon :icon="mdiExportVariant" size="18" /> in Safari.</li>
+                    <li>Choose <strong>Add to Home Screen</strong>.</li>
+                    <li>Tap <strong>Add</strong>. WarePro appears on your home screen.</li>
+                </ol>
+            </v-card-text>
+            <v-card-actions class="px-4 pb-4"><v-spacer /><v-btn color="primary" variant="flat" @click="iosStepsOpen = false">Got it</v-btn></v-card-actions>
+        </v-card>
+    </v-dialog>
 
     <v-dialog v-model="searchOpen" fullscreen transition="dialog-bottom-transition">
         <v-card>
