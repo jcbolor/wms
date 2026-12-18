@@ -23,6 +23,30 @@ const routes = [
                 meta: { title: 'Dashboard' },
             },
             {
+                path: 'master/products',
+                name: 'products',
+                component: () => import('../pages/master/ProductsPage.vue'),
+                meta: { title: 'Products & SKUs', section: 'Master data', permission: 'master_data.view' },
+            },
+            {
+                path: 'master/locations',
+                name: 'locations',
+                component: () => import('../pages/master/LocationsPage.vue'),
+                meta: { title: 'Warehouses & bins', section: 'Master data', permission: 'master_data.view' },
+            },
+            {
+                path: 'master/import',
+                name: 'import',
+                component: () => import('../pages/master/ImportPage.vue'),
+                meta: { title: 'Import from Excel', section: 'Master data', permission: 'imports.run' },
+            },
+            {
+                path: 'admin/settings',
+                name: 'settings',
+                component: () => import('../pages/settings/SettingsPage.vue'),
+                meta: { title: 'Settings', section: 'Administration', permission: 'settings.manage' },
+            },
+            {
                 path: 'admin/users',
                 name: 'users',
                 component: () => import('../pages/admin/UsersPage.vue'),

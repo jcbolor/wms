@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['code', 'name', 'is_active'])]
+#[Fillable(['code', 'name', 'is_active', 'settings'])]
 class Customer extends Model
 {
     /** @use HasFactory<CustomerFactory> */
@@ -23,7 +23,16 @@ class Customer extends Model
     {
         return [
             'is_active' => 'boolean',
+            'settings' => 'array',
         ];
+    }
+
+    /**
+     * A customer setting, falling back to the default in config/warepro.php.
+     */
+    public function setting(string $key): mixed
+    {
+        return $this->settings[$key] ?? config("warepro.settings.{$key}");
     }
 
     /**

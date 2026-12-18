@@ -33,5 +33,9 @@ class DatabaseSeeder extends Seeder
 
             $admin->syncRoles(Role::query()->where('code', 'administrator')->pluck('id')->all());
         });
+
+        if (app()->isLocal()) {
+            $this->callWith(SampleDataSeeder::class, ['customer' => $customer]);
+        }
     }
 }

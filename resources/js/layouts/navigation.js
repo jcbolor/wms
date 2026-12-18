@@ -1,5 +1,9 @@
 import {
     mdiAccountGroupOutline,
+    mdiCogOutline,
+    mdiFileImportOutline,
+    mdiShapeOutline,
+    mdiWarehouse,
     mdiCheckDecagramOutline,
     mdiHistory,
     mdiShieldAccountOutline,
@@ -13,12 +17,21 @@ export const navigation = [
         items: [{ title: 'Dashboard', icon: mdiViewDashboardOutline, to: { name: 'dashboard' } }],
     },
     {
+        title: 'Master data',
+        items: [
+            { title: 'Products & SKUs', icon: mdiShapeOutline, to: { name: 'products' }, permission: 'master_data.view' },
+            { title: 'Warehouses & bins', icon: mdiWarehouse, to: { name: 'locations' }, permission: 'master_data.view' },
+            { title: 'Import from Excel', icon: mdiFileImportOutline, to: { name: 'import' }, permission: 'imports.run' },
+        ],
+    },
+    {
         title: 'Administration',
         items: [
             { title: 'Users', icon: mdiAccountGroupOutline, to: { name: 'users' }, permission: 'users.view', description: 'Add people and choose what they can do.' },
             { title: 'Roles & permissions', icon: mdiShieldAccountOutline, to: { name: 'roles' }, permission: 'roles.view', description: 'Group permissions into roles like Team Leader.' },
             { title: 'Approval rules', icon: mdiCheckDecagramOutline, to: { name: 'approval-rules' }, permission: 'approval_rules.view', description: 'Who approves each warehouse action, and when.' },
             { title: 'Audit log', icon: mdiHistory, to: { name: 'audit-log' }, permission: 'audit_log.view', description: 'Every change and sign-in, kept permanently.' },
+            { title: 'Settings', icon: mdiCogOutline, to: { name: 'settings' }, permission: 'settings.manage' },
         ],
     },
 ];

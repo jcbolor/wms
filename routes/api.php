@@ -3,8 +3,18 @@
 use App\Enums\Permission;
 use App\Http\Controllers\Api\ApprovalRuleController;
 use App\Http\Controllers\Api\AuditLogController;
+use App\Http\Controllers\Api\ImportController;
+use App\Http\Controllers\Api\MasterData\LocationController;
+use App\Http\Controllers\Api\MasterData\ProductController;
+use App\Http\Controllers\Api\MasterData\SkuController;
+use App\Http\Controllers\Api\MasterData\WarehouseController;
 use App\Http\Controllers\Api\PermissionController;
 use App\Http\Controllers\Api\RoleController;
+use App\Http\Controllers\Api\ScanController;
+use App\Http\Controllers\Api\Settings\AdjustmentReasonController;
+use App\Http\Controllers\Api\Settings\RetailStoreController;
+use App\Http\Controllers\Api\Settings\SettingsController;
+use App\Http\Controllers\Api\Settings\UnitController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Resources\CurrentUserResource;
 use Illuminate\Http\Request;
@@ -34,4 +44,41 @@ Route::middleware(['auth:sanctum', 'customer'])->group(function () {
     });
 
     Route::get('/audit-log', AuditLogController::class)->middleware('can:'.Permission::AuditLogView->value)->name('audit-log.index');
+
+    // Master data
+    Route::get('/scan', ScanController::class)->name('scan');
+    Route::middleware('can:'.Permission::MasterDataView->value)->group(function () {
+        Route::get('/warehouses', [WarehouseController::class, 'index'])->name('warehouses.index');
+        Route::get('/warehouses/{warehouse}/locations', [LocationController::class, 'index'])->name('locations.index');
+        Route::get('/products', [ProductController::class, 'index'])->name('products.index');
+    });
+    Route::middleware('can:'.Permission::MasterDataManage->value)->group(function () {
+        Route::post('/warehouses', [WarehouseController::class, 'store'])->name('warehouses.store');
+        Route::put('/warehouses/{warehouse}', [WarehouseController::class, 'update'])->name('warehouses.update');
+        Route::post('/warehouses/{warehouse}/locations', [LocationController::class, 'store'])->name('locations.store');
+        Route::put('/locations/{location}', [LocationController::class, 'update'])->name('locations.update');
+        Route::post('/products', [ProductController::class, 'store'])->name('products.store');
+        Route::put('/products/{product}', [ProductController::class, 'update'])->name('products.update');
+        Route::post('/products/{product}/skus', [SkuController::class, 'store'])->name('skus.store');
+        Route::put('/skus/{sku}', [SkuController::class, 'update'])->name('skus.update');
+    });
+    Route::middleware('can:'.Permission::ImportsRun->value)->group(function () {
+        Route::get('/imports/{type}/template', [ImportController::class, 'template'])->name('imports.template');
+        Route::post('/imports/{type}', [ImportController::class, 'store'])->name('imports.store');
+    });
+
+    // Settings: lookups are readable by everyone in the company; changes need the settings permission.
+    Route::get('/units', [UnitController::class, 'index'])->name('units.index');
+    Route::get('/stores', [RetailStoreController::class, 'index'])->name('stores.index');
+    Route::get('/adjustment-reasons', [AdjustmentReasonController::class, 'index'])->name('adjustment-reasons.index');
+    Route::middleware('can:'.Permission::SettingsManage->value)->group(function () {
+        Route::post('/units', [UnitController::class, 'store'])->name('units.store');
+        Route::put('/units/{unitOfMeasure}', [UnitController::class, 'update'])->name('units.update');
+        Route::post('/stores', [RetailStoreController::class, 'store'])->name('stores.store');
+        Route::put('/stores/{store}', [RetailStoreController::class, 'update'])->name('stores.update');
+        Route::post('/adjustment-reasons', [AdjustmentReasonController::class, 'store'])->name('adjustment-reasons.store');
+        Route::put('/adjustment-reasons/{adjustmentReason}', [AdjustmentReasonController::class, 'update'])->name('adjustment-reasons.update');
+        Route::get('/settings', [SettingsController::class, 'show'])->name('settings.show');
+        Route::put('/settings', [SettingsController::class, 'update'])->name('settings.update');
+    });
 });

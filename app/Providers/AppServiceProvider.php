@@ -4,8 +4,12 @@ namespace App\Providers;
 
 use App\Models\ApprovalRule;
 use App\Models\Customer;
+use App\Models\Product;
 use App\Models\Role;
+use App\Models\Sku;
+use App\Models\Store;
 use App\Models\User;
+use App\Models\Warehouse;
 use App\Support\Tenancy\CurrentCustomer;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -46,6 +50,10 @@ class AppServiceProvider extends ServiceProvider
             'user' => User::class,
             'role' => Role::class,
             'approval_rule' => ApprovalRule::class,
+            'warehouse' => Warehouse::class,
+            'product' => Product::class,
+            'sku' => Sku::class,
+            'store' => Store::class,
         ]);
 
         // Every customer-owned table starts with this column; the foreign key also indexes it.
