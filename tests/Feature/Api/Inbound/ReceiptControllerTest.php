@@ -1,0 +1,132 @@
+<?php
+
+use App\Enums\ApprovalAction;
+use App\Enums\LocationKind;
+use App\Enums\Permission;
+use App\Enums\StockStatus;
+use App\Models\ApprovalRequest;
+use App\Models\ApprovalRule;
+use App\Models\Customer;
+use App\Models\Role;
+use App\Models\StockBalance;
+use App\Models\User;
+use App\Support\Approvals\ApprovalWorkflow;
+
+beforeEach(function () {
+    $this->customer = Customer::factory()->create();
+    $this->receiver = userWithPermissions([Permission::ReceivingPerform, Permission::ReceivingCheck], $this->customer);
+    $this->checker = userWithPermissions([Permission::ReceivingCheck], $this->customer);
+    ['warehouse' => $this->warehouse, 'sku' => $this->sku] = stockSetup($this->customer);
+    $this->dock = asCustomer($this->customer, fn () => $this->warehouse->locationOfKind(LocationKind::Dock));
+});
+
+function createReceipt(array $lineOverrides = []): array
+{
+    $sku = test()->sku;
+
+    return test()->actingAs(test()->receiver)->postJson('/api/receipts', [
+        'warehouse_id' => test()->warehouse->id,
+        'reference' => 'PO-1001',
+        'lines' => [['sku_id' => $sku->id, 'uom_id' => $sku->base_uom_id, 'expected_quantity' => 10, ...$lineOverrides]],
+    ])->assertCreated()->json('data');
+}
+
+function dockStock(StockStatus $status = StockStatus::Available): string
+{
+    return asCustomer(test()->customer, fn () => (string) (StockBalance::query()->where('location_id', test()->dock->id)->where('stock_status', $status)->value('quantity') ?? '0.0000'));
+}
+
+it('numbers a new receipt and starts it as To count', function () {
+    $receipt = createReceipt();
+
+    expect($receipt['receipt_no'])->toBe('RCV-000001')
+        ->and($receipt['status'])->toBe('draft');
+});
+
+it('posts accepted stock to the dock when both counts match', function () {
+    $receipt = createReceipt();
+    $line = $receipt['lines'][0]['id'];
+
+    $this->actingAs($this->receiver)->postJson("/api/receipts/{$receipt['id']}/count", ['lines' => [$line => ['received_quantity' => 10]]])
+        ->assertOk()->assertJsonPath('data.status', 'counted');
+    $this->actingAs($this->checker)->postJson("/api/receipts/{$receipt['id']}/check", ['lines' => [$line => ['checked_quantity' => 10]]])
+        ->assertOk()->assertJsonPath('data.status', 'completed');
+
+    expect(dockStock())->toBe('10.0000');
+    $this->artisan('warepro:verify-ledger')->assertSuccessful();
+});
+
+it('hides the receiver\'s count from the checker until the check is done', function () {
+    $receipt = createReceipt();
+    $line = $receipt['lines'][0]['id'];
+    $this->actingAs($this->receiver)->postJson("/api/receipts/{$receipt['id']}/count", ['lines' => [$line => ['received_quantity' => 10]]]);
+
+    $this->actingAs($this->checker)->getJson("/api/receipts/{$receipt['id']}")->assertJsonPath('data.lines.0.received_quantity', null);
+    $this->actingAs($this->receiver)->getJson("/api/receipts/{$receipt['id']}")->assertJsonPath('data.lines.0.received_quantity', '10.0000');
+});
+
+it('does not let the receiver check their own count', function () {
+    $receipt = createReceipt();
+    $line = $receipt['lines'][0]['id'];
+    $this->actingAs($this->receiver)->postJson("/api/receipts/{$receipt['id']}/count", ['lines' => [$line => ['received_quantity' => 10]]]);
+
+    $this->actingAs($this->receiver)->postJson("/api/receipts/{$receipt['id']}/check", ['lines' => [$line => ['checked_quantity' => 10]]])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['receipt' => 'The independent check must be done by someone other than the receiver.']);
+});
+
+it('sends differing counts for approval and posts the checked quantity once approved', function () {
+    $managerRole = asCustomer($this->customer, function () {
+        $role = Role::factory()->create();
+        ApprovalRule::factory()->create(['action' => ApprovalAction::ReceivingDiscrepancy])->steps()->create(['sequence' => 1, 'role_id' => $role->id]);
+
+        return $role;
+    });
+    $manager = User::factory()->for($this->customer)->create();
+    $manager->roles()->attach($managerRole);
+
+    $receipt = createReceipt();
+    $line = $receipt['lines'][0]['id'];
+    $this->actingAs($this->receiver)->postJson("/api/receipts/{$receipt['id']}/count", ['lines' => [$line => ['received_quantity' => 10]]]);
+    $this->actingAs($this->checker)->postJson("/api/receipts/{$receipt['id']}/check", ['lines' => [$line => ['checked_quantity' => 9, 'rejected_quantity' => 1, 'reject_reason' => 'Cracked lens']]])
+        ->assertOk()->assertJsonPath('data.status', 'discrepancy');
+
+    expect(dockStock())->toBe('0.0000');
+
+    $request = asCustomer($this->customer, fn () => ApprovalRequest::query()->sole());
+    asCustomer($this->customer, fn () => app(ApprovalWorkflow::class)->decide($request, $manager, true));
+
+    expect(dockStock())->toBe('8.0000')
+        ->and(dockStock(StockStatus::Quarantine))->toBe('1.0000');
+});
+
+it('refuses a discrepancy when no approval rule is set up', function () {
+    $receipt = createReceipt();
+    $line = $receipt['lines'][0]['id'];
+    $this->actingAs($this->receiver)->postJson("/api/receipts/{$receipt['id']}/count", ['lines' => [$line => ['received_quantity' => 12]]]);
+
+    $this->actingAs($this->checker)->postJson("/api/receipts/{$receipt['id']}/check", ['lines' => [$line => ['checked_quantity' => 12]]])
+        ->assertUnprocessable()
+        ->assertJsonPath('message', 'No active approval rule is set up for Receiving discrepancy. Set one up under Approval rules.');
+});
+
+it('requires a lot number for lot-tracked SKUs', function () {
+    asCustomer($this->customer, fn () => $this->sku->update(['track_lot' => true]));
+
+    $this->actingAs($this->receiver)->postJson('/api/receipts', [
+        'warehouse_id' => $this->warehouse->id,
+        'lines' => [['sku_id' => $this->sku->id, 'uom_id' => $this->sku->base_uom_id, 'expected_quantity' => 1]],
+    ])->assertUnprocessable()->assertJsonValidationErrors('lines.0.lot_no');
+});
+
+it('refuses costs from someone without the costs permission', function () {
+    $this->actingAs($this->receiver)->postJson('/api/receipts', [
+        'warehouse_id' => $this->warehouse->id,
+        'lines' => [['sku_id' => $this->sku->id, 'uom_id' => $this->sku->base_uom_id, 'unit_cost' => 120]],
+    ])->assertUnprocessable()->assertJsonValidationErrors(['lines.0.unit_cost' => 'You do not have permission to enter costs.']);
+});
+
+it('returns 403 to someone who cannot receive', function () {
+    $this->actingAs(userWithPermissions([Permission::StockView], $this->customer))
+        ->postJson('/api/receipts', [])->assertForbidden();
+});

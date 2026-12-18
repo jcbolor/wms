@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\ApprovalRule;
 use App\Models\Customer;
 use App\Models\Product;
+use App\Models\Receipt;
 use App\Models\Role;
 use App\Models\Sku;
 use App\Models\StockTransaction;
@@ -56,6 +57,7 @@ class AppServiceProvider extends ServiceProvider
             'sku' => Sku::class,
             'store' => Store::class,
             'stock_transaction' => StockTransaction::class,
+            'receipt' => Receipt::class,
         ]);
 
         // Every customer-owned table starts with this column; the foreign key also indexes it.

@@ -23,6 +23,24 @@ const routes = [
                 meta: { title: 'Dashboard' },
             },
             {
+                path: 'inbound/receipts',
+                name: 'receipts',
+                component: () => import('../pages/inbound/ReceiptsPage.vue'),
+                meta: { title: 'Receiving', section: 'Inbound', permission: ['receiving.perform', 'receiving.check', 'stock.view'] },
+            },
+            {
+                path: 'inbound/receipts/:id',
+                name: 'receipt',
+                component: () => import('../pages/inbound/ReceiptDetailPage.vue'),
+                meta: { title: 'Receipt', section: 'Inbound', permission: ['receiving.perform', 'receiving.check', 'stock.view'] },
+            },
+            {
+                path: 'inbound/putaway',
+                name: 'putaway',
+                component: () => import('../pages/inbound/PutawayPage.vue'),
+                meta: { title: 'Put-away', section: 'Inbound', permission: 'putaway.perform' },
+            },
+            {
                 path: 'master/products',
                 name: 'products',
                 component: () => import('../pages/master/ProductsPage.vue'),
@@ -100,7 +118,7 @@ router.beforeEach(async (to) => {
         return { name: 'dashboard' };
     }
 
-    if (to.meta.permission && !auth.can(to.meta.permission)) {
+    if (to.meta.permission && !auth.canAny([to.meta.permission].flat())) {
         useNotifyStore().error('You do not have access to that page.');
 
         return { name: 'dashboard' };

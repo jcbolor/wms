@@ -56,3 +56,8 @@ export function formatMinutes(minutes) {
 export function formatDecimal(value) {
     return value === null || value === undefined ? '' : String(Number(value));
 }
+
+/** A fresh idempotency key, so a retried confirmation is only posted once. */
+export function newKey() {
+    return crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}

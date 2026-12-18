@@ -9,7 +9,7 @@ const auth = useAuthStore();
 
 const shortcuts = computed(() => navigation
     .flatMap((section) => section.items)
-    .filter((item) => item.description && (!item.permission || auth.can(item.permission))));
+    .filter((item) => item.description && (!item.permission || auth.canAny([item.permission].flat()))));
 
 const greeting = computed(() => {
     const hour = new Date().getHours();

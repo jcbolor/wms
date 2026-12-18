@@ -1,5 +1,7 @@
 import {
     mdiAccountGroupOutline,
+    mdiTrayArrowDown,
+    mdiTruckDeliveryOutline,
     mdiCogOutline,
     mdiFileImportOutline,
     mdiShapeOutline,
@@ -10,11 +12,18 @@ import {
     mdiViewDashboardOutline,
 } from '@mdi/js';
 
-/** Sidebar sections; an item shows only when the user holds its permission. */
+/** Sidebar sections; an item shows when the user holds its permission (or any of a list). */
 export const navigation = [
     {
         title: 'Overview',
         items: [{ title: 'Dashboard', icon: mdiViewDashboardOutline, to: { name: 'dashboard' } }],
+    },
+    {
+        title: 'Inbound',
+        items: [
+            { title: 'Receiving', icon: mdiTruckDeliveryOutline, to: { name: 'receipts' }, permission: ['receiving.perform', 'receiving.check', 'stock.view'] },
+            { title: 'Put-away', icon: mdiTrayArrowDown, to: { name: 'putaway' }, permission: 'putaway.perform' },
+        ],
     },
     {
         title: 'Master data',

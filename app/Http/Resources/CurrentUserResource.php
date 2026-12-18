@@ -31,6 +31,7 @@ class CurrentUserResource extends JsonResource
             ],
             'roles' => $this->roles->pluck('name')->values(),
             'permissions' => $this->permissionKeys(),
+            'settings' => collect(config('warepro.settings'))->keys()->mapWithKeys(fn (string $key) => [$key => $this->customer->setting($key)]),
         ];
     }
 }

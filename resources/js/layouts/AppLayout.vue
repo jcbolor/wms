@@ -17,7 +17,7 @@ const drawer = ref(null);
 const rail = ref(false);
 
 const sections = computed(() => navigation
-    .map((section) => ({ ...section, items: section.items.filter((item) => !item.permission || auth.can(item.permission)) }))
+    .map((section) => ({ ...section, items: section.items.filter((item) => !item.permission || auth.canAny([item.permission].flat())) }))
     .filter((section) => section.items.length > 0));
 
 async function signOut() {

@@ -4,9 +4,12 @@ use App\Enums\Permission;
 use App\Http\Controllers\Api\ApprovalRuleController;
 use App\Http\Controllers\Api\AuditLogController;
 use App\Http\Controllers\Api\ImportController;
+use App\Http\Controllers\Api\Inbound\PutawayController;
+use App\Http\Controllers\Api\Inbound\ReceiptController;
 use App\Http\Controllers\Api\MasterData\LocationController;
 use App\Http\Controllers\Api\MasterData\ProductController;
 use App\Http\Controllers\Api\MasterData\SkuController;
+use App\Http\Controllers\Api\MasterData\SkuLookupController;
 use App\Http\Controllers\Api\MasterData\WarehouseController;
 use App\Http\Controllers\Api\PermissionController;
 use App\Http\Controllers\Api\RoleController;
@@ -47,8 +50,9 @@ Route::middleware(['auth:sanctum', 'customer'])->group(function () {
 
     // Master data
     Route::get('/scan', ScanController::class)->name('scan');
+    Route::get('/warehouses', [WarehouseController::class, 'index'])->name('warehouses.index');
+    Route::get('/skus', SkuLookupController::class)->name('skus.lookup');
     Route::middleware('can:'.Permission::MasterDataView->value)->group(function () {
-        Route::get('/warehouses', [WarehouseController::class, 'index'])->name('warehouses.index');
         Route::get('/warehouses/{warehouse}/locations', [LocationController::class, 'index'])->name('locations.index');
         Route::get('/products', [ProductController::class, 'index'])->name('products.index');
     });
@@ -80,5 +84,22 @@ Route::middleware(['auth:sanctum', 'customer'])->group(function () {
         Route::put('/adjustment-reasons/{adjustmentReason}', [AdjustmentReasonController::class, 'update'])->name('adjustment-reasons.update');
         Route::get('/settings', [SettingsController::class, 'show'])->name('settings.show');
         Route::put('/settings', [SettingsController::class, 'update'])->name('settings.update');
+    });
+
+    // Inbound: receiving
+    Route::get('/receipts', [ReceiptController::class, 'index'])->name('receipts.index');
+    Route::get('/receipts/{receipt}', [ReceiptController::class, 'show'])->name('receipts.show');
+    Route::middleware('can:'.Permission::ReceivingPerform->value)->group(function () {
+        Route::post('/receipts', [ReceiptController::class, 'store'])->name('receipts.store');
+        Route::put('/receipts/{receipt}', [ReceiptController::class, 'update'])->name('receipts.update');
+        Route::post('/receipts/{receipt}/count', [ReceiptController::class, 'count'])->name('receipts.count');
+        Route::post('/receipts/{receipt}/cancel', [ReceiptController::class, 'cancel'])->name('receipts.cancel');
+    });
+    Route::post('/receipts/{receipt}/check', [ReceiptController::class, 'check'])->middleware('can:'.Permission::ReceivingCheck->value)->name('receipts.check');
+
+    // Inbound: put-away
+    Route::middleware('can:'.Permission::PutawayPerform->value)->group(function () {
+        Route::get('/putaway', [PutawayController::class, 'index'])->name('putaway.index');
+        Route::post('/putaway', [PutawayController::class, 'store'])->name('putaway.store');
     });
 });
