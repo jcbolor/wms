@@ -1,14 +1,17 @@
 <?php
 
 use App\Enums\LocationKind;
+use App\Enums\Permission;
 use App\Enums\StockStatus;
 use App\Enums\StockTransactionType;
 use App\Exceptions\StockException;
 use App\Models\Location;
 use App\Models\StockBalance;
 use App\Models\StockTransaction;
+use App\Notifications\LedgerCheckFailed;
 use App\Support\Stock\LedgerLine;
 use App\Support\Stock\StockPoster;
+use Illuminate\Support\Facades\Notification;
 
 beforeEach(function () {
     $this->user = userWithPermissions([]);
@@ -102,4 +105,19 @@ it('reports a balance that drifted from the ledger, and rebuilds it', function (
     $this->artisan('warepro:verify-ledger')->assertFailed();
     $this->artisan('warepro:rebuild-balances')->assertSuccessful();
     $this->artisan('warepro:verify-ledger')->assertSuccessful();
+});
+
+it('emails the affected company\'s settings managers when the scheduled check fails', function () {
+    Notification::fake();
+    $admin = userWithPermissions([Permission::SettingsManage], $this->user->customer);
+    $otherAdmin = userWithPermissions([Permission::SettingsManage]);
+    stockUp($this->user, $this->bin, $this->sku, '5');
+    StockBalance::withoutGlobalScopes()->where('location_id', $this->bin->id)->update(['quantity' => 99]);
+
+    $this->artisan('warepro:verify-ledger')->assertFailed();
+    Notification::assertNothingSent();
+
+    $this->artisan('warepro:verify-ledger --notify')->assertFailed();
+    Notification::assertSentTo($admin, LedgerCheckFailed::class, fn ($mail) => $mail->problemCount === 1);
+    Notification::assertNotSentTo([$otherAdmin, $this->user], LedgerCheckFailed::class);
 });

@@ -74,7 +74,8 @@ Then `sudo supervisorctl reread && sudo supervisorctl update`.
 
 ### 4. Scheduled tasks
 
-The nightly ledger check runs from Laravel's scheduler. Add to the site user's crontab (`crontab -e`):
+The nightly ledger check (which emails each company's settings managers if it fails) and the
+15-minute overdue-approval reminder run from Laravel's scheduler. Add to the site user's crontab (`crontab -e`):
 
 ```
 * * * * * cd /path/to/app && php artisan schedule:run >> /dev/null 2>&1
@@ -90,6 +91,22 @@ SESSION_DRIVER=redis
 CACHE_STORE=redis
 QUEUE_CONNECTION=redis
 ```
+
+Emails (approval waiting, approved or rejected, stock dispatched, ledger check failed) are queued,
+so they go out only while Horizon runs. They need a mail account, for example Brevo's SMTP relay:
+
+```
+MAIL_MAILER=smtp
+MAIL_HOST=smtp-relay.brevo.com
+MAIL_PORT=587
+MAIL_USERNAME=your-brevo-login
+MAIL_PASSWORD=your-brevo-smtp-key
+MAIL_FROM_ADDRESS=wms@bizlabitsolutions.com
+MAIL_FROM_NAME=WarePro
+```
+
+The sender address must be verified in Brevo. Each company can turn workflow emails off in
+Settings; the ledger alert is always sent.
 
 Leave `SANCTUM_STATEFUL_DOMAINS` unset (or set it to the site's domain), or sign-in fails with
 "Unauthenticated."

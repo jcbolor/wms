@@ -8,5 +8,9 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-// Nightly proof that the stock ledger balances and the cached balances match it.
-Schedule::command('warepro:verify-ledger')->dailyAt('02:15')->onOneServer()->withoutOverlapping();
+// Nightly proof that the stock ledger balances and the cached balances match it; affected
+// companies' settings managers are emailed when it fails.
+Schedule::command('warepro:verify-ledger --notify')->dailyAt('02:15')->onOneServer()->withoutOverlapping();
+
+// Approval steps past their time limit are announced to their escalation role.
+Schedule::command('warepro:notify-overdue-approvals')->everyFifteenMinutes()->onOneServer()->withoutOverlapping();

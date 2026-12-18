@@ -19,6 +19,7 @@ it('saves settings and document prefixes, which new numbers then use', function 
         'require_receiving_check' => false,
         'require_pack_verification' => true,
         'create_backorders' => false,
+        'email_notifications' => false,
         'document_prefixes' => ['receipt' => 'gr'],
     ])->assertOk()->assertJsonPath('data.allocation_strategy', 'fefo')->assertJsonPath('data.document_prefixes.receipt', 'GR');
 

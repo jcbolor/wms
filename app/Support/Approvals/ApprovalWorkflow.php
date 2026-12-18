@@ -21,6 +21,7 @@ class ApprovalWorkflow
     public function __construct(
         private ApprovalEngine $engine,
         private AuditLogger $auditLogger,
+        private ApprovalNotifier $notifier,
     ) {}
 
     /**
@@ -66,6 +67,8 @@ class ApprovalWorkflow
 
             if ($decision->autoApproved) {
                 $subject->approvalGranted($request);
+            } else {
+                $this->notifier->stepWaiting($request);
             }
 
             return $request;
@@ -138,6 +141,10 @@ class ApprovalWorkflow
             } elseif ($request->status === ApprovalStatus::Rejected) {
                 $subject->approvalRejected($request);
             }
+
+            $request->status === ApprovalStatus::Pending
+                ? $this->notifier->stepWaiting($request)
+                : $this->notifier->decided($request);
 
             return $request->fresh(['decisions.user', 'requester']);
         });

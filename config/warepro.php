@@ -26,6 +26,10 @@ return [
 
         // Whether what a request could not ship is carried to a new request that fills when stock arrives.
         'create_backorders' => true,
+
+        // Whether people are emailed when an approval waits for them, when their request is
+        // decided, and when their stock is dispatched.
+        'email_notifications' => true,
     ],
 
     /*

@@ -18,6 +18,7 @@ use App\Models\StockRequest;
 use App\Models\StockRequestLine;
 use App\Models\StockReservation;
 use App\Models\User;
+use App\Notifications\StockRequestDispatched;
 use App\Support\Stock\AvailableStock;
 use App\Support\Stock\LedgerLine;
 use App\Support\Stock\Qty;
@@ -305,8 +306,22 @@ class OutboundService
             $request->packages()->update(['status' => PackageStatus::Dispatched]);
             $request->forceFill(['status' => StockRequestStatus::Dispatched, 'dispatched_at' => now()])->save();
 
-            if (Customer::query()->findOrFail($request->customer_id)->setting('create_backorders')) {
+            $customer = Customer::query()->findOrFail($request->customer_id);
+            if ($customer->setting('create_backorders')) {
                 $this->createBackorder($request);
+            }
+
+            $requester = $request->requester;
+            if ($customer->setting('email_notifications') && $requester?->is_active && $requester->isNot($user)) {
+                $requester->notify(new StockRequestDispatched(
+                    $request->id,
+                    $request->request_no,
+                    $request->store->name,
+                    $dispatch->dispatch_no,
+                    $dispatch->driver_name,
+                    $dispatch->vehicle_plate,
+                    $request->packages()->count(),
+                ));
             }
 
             return $dispatch;

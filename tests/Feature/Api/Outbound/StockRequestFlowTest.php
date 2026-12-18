@@ -7,6 +7,8 @@ use App\Models\Customer;
 use App\Models\Location;
 use App\Models\StockBalance;
 use App\Models\Store;
+use App\Notifications\StockRequestDispatched;
+use Illuminate\Support\Facades\Notification;
 
 beforeEach(function () {
     $this->customer = Customer::factory()->create();
@@ -45,6 +47,7 @@ it('allocates oldest stock first, across bins', function () {
 });
 
 it('runs a request from picking through delivery', function () {
+    Notification::fake();
     $request = raiseRequest('6');
     $picks = $request['lines'][0]['picks'];
 
@@ -68,6 +71,8 @@ it('runs a request from picking through delivery', function () {
     $this->actingAs($this->picker)->postJson("/api/stock-requests/{$request['id']}/dispatch", ['driver_name' => 'Juan Driver', 'vehicle_plate' => 'ABC 1234'])
         ->assertOk()->assertJsonPath('data.status', 'dispatched');
     expect(quantityAt($staging))->toBe('0.0000');
+    Notification::assertSentTo($this->requestor, StockRequestDispatched::class, fn ($mail) => $mail->requestNo === $request['request_no'] && $mail->packageCount === 1);
+    Notification::assertNotSentTo($this->picker, StockRequestDispatched::class);
 
     $item = $package['items'][0]['id'];
     $this->actingAs($this->requestor)->postJson("/api/packages/{$package['id']}/receive", ['received' => [$item => 6]])

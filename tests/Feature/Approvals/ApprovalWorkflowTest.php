@@ -10,10 +10,13 @@ use App\Models\Concerns\HasApprovalRequest;
 use App\Models\Customer;
 use App\Models\Role;
 use App\Models\User;
+use App\Notifications\ApprovalDecided;
+use App\Notifications\ApprovalWaiting;
 use App\Support\Approvals\ApprovalWorkflow;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
@@ -166,4 +169,56 @@ it('shows each person only the requests waiting for them', function () {
 
     expect(asCustomer($this->customer, fn () => $this->workflow->inboxFor($this->leader)))->toHaveCount(1)
         ->and(asCustomer($this->customer, fn () => $this->workflow->inboxFor($this->manager)))->toHaveCount(0);
+});
+
+it('emails each step\'s approvers in turn, then tells the requester the outcome', function () {
+    Notification::fake();
+    $this->requester->roles()->attach($this->leaderRole);
+
+    [, $request] = submitProbe('8');
+    Notification::assertSentTo($this->leader, ApprovalWaiting::class, fn ($mail) => str_starts_with($mail->summary, 'Move 8') && ! $mail->overdue);
+    Notification::assertNotSentTo([$this->requester, $this->manager], ApprovalWaiting::class);
+
+    asCustomer($this->customer, fn () => $this->workflow->decide($request, $this->leader, true));
+    Notification::assertSentTo($this->manager, ApprovalWaiting::class);
+    Notification::assertNotSentTo($this->requester, ApprovalDecided::class);
+
+    asCustomer($this->customer, fn () => $this->workflow->decide($request, $this->manager, true, 'Fine'));
+    Notification::assertSentTo($this->requester, ApprovalDecided::class, fn ($mail) => $mail->approved && $mail->deciderName === $this->manager->name && $mail->comment === 'Fine');
+});
+
+it('tells the requester about a rejection, and sends nothing for an automatic approval', function () {
+    Notification::fake();
+
+    submitProbe('5');
+    Notification::assertNothingSent();
+
+    [, $request] = submitProbe('8');
+    asCustomer($this->customer, fn () => $this->workflow->decide($request, $this->leader, false, 'Wrong bin'));
+    Notification::assertSentTo($this->requester, ApprovalDecided::class, fn ($mail) => ! $mail->approved && $mail->comment === 'Wrong bin');
+});
+
+it('sends no approval emails when the company turned them off', function () {
+    Notification::fake();
+    $this->customer->update(['settings' => ['email_notifications' => false]]);
+
+    [, $request] = submitProbe('8');
+    asCustomer($this->customer, fn () => $this->workflow->decide($request, $this->leader, false));
+
+    Notification::assertNothingSent();
+});
+
+it('emails the escalation role once when a step runs past its time limit', function () {
+    Notification::fake();
+    submitProbe('8');
+
+    $this->artisan('warepro:notify-overdue-approvals')->assertSuccessful();
+    Notification::assertNotSentTo($this->manager, ApprovalWaiting::class);
+
+    $this->travel(61)->minutes();
+    $this->artisan('warepro:notify-overdue-approvals')->assertSuccessful();
+    $this->artisan('warepro:notify-overdue-approvals')->assertSuccessful();
+
+    Notification::assertSentToTimes($this->manager, ApprovalWaiting::class, 1);
+    Notification::assertSentTo($this->manager, ApprovalWaiting::class, fn ($mail) => $mail->overdue);
 });
