@@ -12,9 +12,9 @@ use Illuminate\Support\Facades\Artisan;
 class DatabaseSeeder extends Seeder
 {
     /**
-     * The password every team account gets on a developer's machine.
+     * The starting password of every new team account, unless WAREPRO_SEED_PASSWORD sets another.
      */
-    private const LOCAL_PASSWORD = 'password';
+    private const DEFAULT_PASSWORD = 'password';
 
     /**
      * One account per default role, so every screen and approval can be used.
@@ -33,8 +33,8 @@ class DatabaseSeeder extends Seeder
      * Seed the permission catalog, the company with its default roles, and one account per role.
      * A developer's machine also gets sample warehouses, stores and SKUs.
      *
-     * On a server the accounts' password comes from WAREPRO_SEED_PASSWORD in .env, never from
-     * this public code; without it the accounts are skipped. Existing accounts keep their password.
+     * New accounts get DEFAULT_PASSWORD, or WAREPRO_SEED_PASSWORD from .env when set. Existing
+     * accounts keep their password. A server using the default is warned to change it.
      */
     public function run(): void
     {
@@ -46,7 +46,7 @@ class DatabaseSeeder extends Seeder
         );
 
         $this->call(DefaultRolesSeeder::class);
-        $this->seedTeam($customer, app()->isLocal() ? self::LOCAL_PASSWORD : config('warepro.seed.password'));
+        $this->seedTeam($customer, config('warepro.seed.password') ?: self::DEFAULT_PASSWORD);
 
         if (app()->isLocal()) {
             $this->callWith(SampleDataSeeder::class, ['customer' => $customer]);
@@ -55,8 +55,8 @@ class DatabaseSeeder extends Seeder
 
     private function seedTeam(Customer $customer, ?string $password): void
     {
-        if (blank($password) || strlen($password) < 8) {
-            $this->command?->warn('Team accounts skipped: set WAREPRO_SEED_PASSWORD (at least 8 characters) in .env, then run php artisan config:clear and db:seed again.');
+        if (strlen($password) < 8) {
+            $this->command?->warn('Team accounts skipped: WAREPRO_SEED_PASSWORD must be at least 8 characters.');
 
             return;
         }
@@ -82,5 +82,9 @@ class DatabaseSeeder extends Seeder
                 $this->command?->line("  {$email} ".($user->wasRecentlyCreated ? 'created' : 'already there, password unchanged'));
             }
         });
+
+        if (! app()->isLocal() && $password === self::DEFAULT_PASSWORD) {
+            $this->command?->warn('New accounts use the default password "password". Change each one before going live.');
+        }
     }
 }

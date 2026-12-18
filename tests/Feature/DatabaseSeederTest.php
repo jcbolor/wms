@@ -28,14 +28,16 @@ it('seeds one test user per role on a developer machine', function () {
     ])->and($users->every(fn (User $user) => $user->is_active && Hash::check('password', $user->password)))->toBeTrue();
 });
 
-it('skips the team accounts on a server until a password is set in .env', function () {
+it('gives new accounts on a server the default password, with a warning, when none is set', function () {
     app()->detectEnvironment(fn () => 'production');
     config(['warepro.seed.password' => null]);
 
-    seedOnServer();
+    test()->artisan('db:seed', ['--class' => DatabaseSeeder::class, '--force' => true])
+        ->expectsOutputToContain('Change each one before going live')
+        ->assertSuccessful();
 
-    expect(User::query()->count())->toBe(0)
-        ->and(Customer::query()->where('code', '88PB')->exists())->toBeTrue();
+    expect(User::query()->count())->toBe(5)
+        ->and(User::query()->get()->every(fn (User $user) => Hash::check('password', $user->password)))->toBeTrue();
 });
 
 it('creates the team accounts on a server with the password from .env, and no sample data', function () {

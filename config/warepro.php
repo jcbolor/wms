@@ -34,8 +34,7 @@ return [
     |--------------------------------------------------------------------------
     |
     | The company the seeded accounts belong to, and their starting password.
-    | On a developer's machine the password is always "password". On a server it
-    | must be set here (WAREPRO_SEED_PASSWORD), so it never sits in the public code.
+    | Without WAREPRO_SEED_PASSWORD, new accounts get "password"; change them before going live.
     |
     */
 
