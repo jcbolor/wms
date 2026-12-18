@@ -10,6 +10,7 @@ use App\Http\Resources\CycleCountResource;
 use App\Models\CycleCount;
 use App\Models\Location;
 use App\Models\Warehouse;
+use App\Rules\StatusList;
 use App\Support\Inventory\CycleCountService;
 use App\Support\Tenancy\CurrentCustomer;
 use Illuminate\Http\JsonResponse;
@@ -29,7 +30,7 @@ class CycleCountController extends Controller
         $this->authorizeViewing();
 
         $filters = $request->validate([
-            'status' => ['nullable', Rule::enum(CycleCountStatus::class)],
+            'status' => ['nullable', 'string', 'max:200', new StatusList(CycleCountStatus::class)],
             'per_page' => ['nullable', 'integer', 'min:5', 'max:100'],
         ]);
 
@@ -37,7 +38,7 @@ class CycleCountController extends Controller
             CycleCount::query()
                 ->with('warehouse')
                 ->withCount('lines')
-                ->when($filters['status'] ?? null, fn ($query, string $status) => $query->where('status', $status))
+                ->when($filters['status'] ?? null, fn ($query, string $status) => $query->whereIn('status', StatusList::values($status)))
                 ->orderByDesc('id')
                 ->paginate($filters['per_page'] ?? 25)
                 ->withQueryString(),

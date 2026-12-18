@@ -13,6 +13,7 @@ use App\Http\Resources\TransferRequestResource;
 use App\Models\DocumentSequence;
 use App\Models\Location;
 use App\Models\TransferRequest;
+use App\Rules\StatusList;
 use App\Support\Approvals\ApprovalWorkflow;
 use App\Support\Stock\AvailableStock;
 use App\Support\Stock\LedgerLine;
@@ -35,14 +36,14 @@ class TransferController extends Controller
         abort_unless(Gate::any([Permission::TransfersRequest->value, Permission::TransfersPerform->value, Permission::StockView->value]), Response::HTTP_FORBIDDEN);
 
         $filters = $request->validate([
-            'status' => ['nullable', Rule::enum(RequestStatus::class)],
+            'status' => ['nullable', 'string', 'max:200', new StatusList(RequestStatus::class)],
             'per_page' => ['nullable', 'integer', 'min:5', 'max:100'],
         ]);
 
         return TransferRequestResource::collection(
             TransferRequest::query()
                 ->with(['fromLocation', 'toLocation', 'sku.product', 'lot', 'requester', 'performer'])
-                ->when($filters['status'] ?? null, fn ($query, string $status) => $query->where('status', $status))
+                ->when($filters['status'] ?? null, fn ($query, string $status) => $query->whereIn('status', StatusList::values($status)))
                 ->orderByDesc('id')
                 ->paginate($filters['per_page'] ?? 25)
                 ->withQueryString(),

@@ -10,6 +10,7 @@ use App\Models\DocumentSequence;
 use App\Models\Receipt;
 use App\Models\Sku;
 use App\Models\SkuUnit;
+use App\Rules\StatusList;
 use App\Support\Receiving\ReceivingService;
 use App\Support\Tenancy\CurrentCustomer;
 use Illuminate\Http\JsonResponse;
@@ -30,7 +31,7 @@ class ReceiptController extends Controller
         $this->authorizeViewing();
 
         $filters = $request->validate([
-            'status' => ['nullable', Rule::enum(ReceiptStatus::class)],
+            'status' => ['nullable', 'string', 'max:200', new StatusList(ReceiptStatus::class)],
             'search' => ['nullable', 'string', 'max:100'],
             'per_page' => ['nullable', 'integer', 'min:5', 'max:100'],
         ]);
@@ -38,7 +39,7 @@ class ReceiptController extends Controller
         $receipts = Receipt::query()
             ->with('warehouse')
             ->withCount('lines')
-            ->when($filters['status'] ?? null, fn ($query, string $status) => $query->where('status', $status))
+            ->when($filters['status'] ?? null, fn ($query, string $status) => $query->whereIn('status', StatusList::values($status)))
             ->when($filters['search'] ?? null, function ($query, string $search) {
                 $term = '%'.addcslashes($search, '\\%_').'%';
                 $query->where(fn ($query) => $query->whereLike('receipt_no', $term)->orWhereLike('reference', $term)->orWhereLike('supplier_name', $term));

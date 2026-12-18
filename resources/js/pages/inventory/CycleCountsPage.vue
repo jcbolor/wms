@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { mdiPlus } from '@mdi/js';
 import PageHeader from '../../components/PageHeader.vue';
 import FormDialog from '../../components/FormDialog.vue';
@@ -15,6 +15,16 @@ import { countStatusColor } from '../../lib/statuses';
 const auth = useAuthStore();
 const notify = useNotifyStore();
 const router = useRouter();
+const route = useRoute();
+
+// A dashboard link can open the list already filtered (?status=open,recount).
+const status = ref(route.query.status ?? null);
+const statuses = [
+    { value: null, title: 'All' },
+    { value: 'open,recount', title: 'To count' },
+    { value: 'pending_approval', title: 'Waiting for approval' },
+    { value: 'posted', title: 'Posted' },
+];
 const { warehouses, warehouseId } = useWarehouses();
 
 const counts = ref([]);
@@ -34,7 +44,7 @@ const headers = [
 async function load() {
     loading.value = true;
     try {
-        const { data } = await http.get('/api/cycle-counts', { params: { page: page.value, per_page: itemsPerPage.value } });
+        const { data } = await http.get('/api/cycle-counts', { params: { page: page.value, per_page: itemsPerPage.value, status: status.value ?? undefined } });
         counts.value = data.data;
         total.value = data.meta.total;
     } catch (error) {
@@ -43,6 +53,8 @@ async function load() {
         loading.value = false;
     }
 }
+
+watch(status, () => (page.value === 1 ? load() : (page.value = 1)));
 
 // Plan a count
 const open = ref(false);
@@ -90,6 +102,12 @@ async function plan() {
         </PageHeader>
 
         <v-card>
+            <div class="pa-4">
+                <v-chip-group v-model="status" selected-class="bg-primary text-white" mandatory>
+                    <v-chip v-for="item in statuses" :key="item.title" :value="item.value" variant="outlined" size="small">{{ item.title }}</v-chip>
+                </v-chip-group>
+            </div>
+            <v-divider />
             <v-data-table-server
                 v-model:page="page"
                 v-model:items-per-page="itemsPerPage"

@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { mdiMagnify, mdiPlus } from '@mdi/js';
 import PageHeader from '../../components/PageHeader.vue';
 import ReceiptDialog from '../../components/inbound/ReceiptDialog.vue';
@@ -15,6 +15,7 @@ import { receiptStatusColor } from '../../lib/statuses';
 const auth = useAuthStore();
 const notify = useNotifyStore();
 const router = useRouter();
+const route = useRoute();
 const { warehouses, warehouseId } = useWarehouses();
 
 const receipts = ref([]);
@@ -23,7 +24,8 @@ const loading = ref(false);
 const page = ref(1);
 const itemsPerPage = ref(25);
 const search = ref('');
-const status = ref(null);
+// A dashboard link can open the list already filtered (?status=counted).
+const status = ref(route.query.status ?? null);
 const dialog = ref(false);
 
 const statuses = [

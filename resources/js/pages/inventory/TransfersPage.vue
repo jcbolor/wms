@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import { mdiCheckCircleOutline, mdiPlus, mdiSwapHorizontal } from '@mdi/js';
 import PageHeader from '../../components/PageHeader.vue';
 import FormDialog from '../../components/FormDialog.vue';
@@ -24,7 +25,8 @@ const total = ref(0);
 const loading = ref(false);
 const page = ref(1);
 const itemsPerPage = ref(25);
-const status = ref(null);
+// A dashboard link can open the list already filtered (?status=approved).
+const status = ref(useRoute().query.status ?? null);
 
 const headers = [
     { title: 'Transfer', key: 'transfer_no', sortable: false },

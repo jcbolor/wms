@@ -1,6 +1,6 @@
 <script setup>
 import { onMounted, ref, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { mdiDeleteOutline, mdiPlus } from '@mdi/js';
 import PageHeader from '../../components/PageHeader.vue';
 import FormDialog from '../../components/FormDialog.vue';
@@ -17,6 +17,7 @@ import { stockRequestStatusColor } from '../../lib/statuses';
 const auth = useAuthStore();
 const notify = useNotifyStore();
 const router = useRouter();
+const route = useRoute();
 const { warehouses, warehouseId } = useWarehouses();
 
 const requests = ref([]);
@@ -24,7 +25,8 @@ const total = ref(0);
 const loading = ref(false);
 const page = ref(1);
 const itemsPerPage = ref(25);
-const status = ref(null);
+// A dashboard link can open the list already filtered (?status=allocated,picking).
+const status = ref(route.query.status ?? null);
 const stores = ref([]);
 
 const headers = [
@@ -39,7 +41,7 @@ const headers = [
 const filters = [
     { value: null, title: 'All' },
     { value: 'pending_approval', title: 'Waiting for approval' },
-    { value: 'allocated', title: 'To pick' },
+    { value: 'allocated,picking', title: 'To pick' },
     { value: 'picked', title: 'To pack' },
     { value: 'packed', title: 'Ready to dispatch' },
     { value: 'dispatched', title: 'On the way' },

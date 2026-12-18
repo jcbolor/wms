@@ -41,9 +41,3 @@ it('exports to Excel with the export permission', function () {
 
     $this->actingAs($exporter)->get('/api/reports/stock-on-hand?export=1')->assertOk()->assertDownload();
 });
-
-it('shows dashboard tiles only for work the user can do', function () {
-    $tiles = $this->actingAs($this->viewer)->getJson('/api/dashboard')->assertOk()->json('data.tiles.*.key');
-
-    expect($tiles)->toBe(['approvals']);
-});

@@ -10,6 +10,7 @@ use App\Models\DocumentSequence;
 use App\Models\Package;
 use App\Models\StockRequest;
 use App\Models\StockReservation;
+use App\Rules\StatusList;
 use App\Support\Approvals\ApprovalWorkflow;
 use App\Support\Outbound\OutboundService;
 use App\Support\Tenancy\CurrentCustomer;
@@ -30,7 +31,7 @@ class StockRequestController extends Controller
         $this->authorizeViewing();
 
         $filters = $request->validate([
-            'status' => ['nullable', Rule::enum(StockRequestStatus::class)],
+            'status' => ['nullable', 'string', 'max:200', new StatusList(StockRequestStatus::class)],
             'store_id' => ['nullable', 'integer'],
             'per_page' => ['nullable', 'integer', 'min:5', 'max:100'],
         ]);
@@ -39,7 +40,7 @@ class StockRequestController extends Controller
             StockRequest::query()
                 ->with(['store', 'warehouse', 'requester'])
                 ->withCount('lines')
-                ->when($filters['status'] ?? null, fn ($query, string $status) => $query->where('status', $status))
+                ->when($filters['status'] ?? null, fn ($query, string $status) => $query->whereIn('status', StatusList::values($status)))
                 ->when($filters['store_id'] ?? null, fn ($query, int $storeId) => $query->where('store_id', $storeId))
                 ->orderByDesc('id')
                 ->paginate($filters['per_page'] ?? 25)
