@@ -75,8 +75,10 @@ through `/api/scan`. On phones, the camera button in a scan field reads barcodes
 
 ## PWA
 
-`vite-plugin-pwa` builds `sw.js` and `manifest.webmanifest` into `public/build/`;
-`routes/web.php` serves both from the site root so the worker controls every page.
+`vite-plugin-pwa` builds `sw.js` and `manifest.webmanifest` into `public/build/`. `npm run build`
+copies `sw.js` to `public/`, so the web server serves it from the site root as a plain file and the
+worker controls every page; `routes/web.php` serves the manifest. `public/push-handler.js` (shows
+push notifications) is loaded into the worker.
 App files are precached; API responses are never cached, so stock figures stay live.
 New versions are offered with a "Reload" prompt rather than applied mid-task.
 
