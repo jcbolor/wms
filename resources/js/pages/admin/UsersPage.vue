@@ -176,7 +176,7 @@ onMounted(async () => {
                         </v-avatar>
                         <div>
                             <div class="font-weight-medium">
-                                {{ item.name }}
+                                <span :class="{ 'doc-link': canManage }">{{ item.name }}</span>
                                 <v-chip v-if="item.id === auth.user?.id" size="x-small" class="ml-1">You</v-chip>
                             </div>
                             <div class="text-body-small text-medium-emphasis">{{ item.email }}</div>

@@ -3,6 +3,7 @@ import { onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { mdiDeleteOutline, mdiPlus } from '@mdi/js';
 import PageHeader from '../../components/PageHeader.vue';
+import RowOpen from '../../components/RowOpen.vue';
 import FormDialog from '../../components/FormDialog.vue';
 import SkuPicker from '../../components/SkuPicker.vue';
 import http from '../../plugins/http';
@@ -36,6 +37,7 @@ const headers = [
     { title: 'Needed by', key: 'needed_by', sortable: false, width: 130 },
     { title: 'Status', key: 'status', sortable: false, width: 170 },
     { title: 'Raised', key: 'created_at', sortable: false, width: 170 },
+    { title: '', key: 'open', sortable: false, align: 'end', width: 48 },
 ];
 
 const filters = [
@@ -97,7 +99,7 @@ onMounted(async () => {
 
         <v-card>
             <div class="pa-4">
-                <v-chip-group v-model="status" selected-class="bg-primary text-white" mandatory>
+                <v-chip-group v-model="status" selected-class="bg-primary text-white" mandatory column>
                     <v-chip v-for="item in filters" :key="item.title" :value="item.value" variant="outlined">{{ item.title }}</v-chip>
                 </v-chip-group>
             </div>
@@ -113,7 +115,8 @@ onMounted(async () => {
                 @update:options="load"
                 @click:row="(_, { item }) => router.push({ name: 'stock-request', params: { id: item.id } })"
             >
-                <template #[`item.request_no`]="{ item }"><span class="text-mono font-weight-medium">{{ item.request_no }}</span></template>
+                <template #[`item.request_no`]="{ item }"><span class="text-mono font-weight-medium doc-link">{{ item.request_no }}</span></template>
+                <template #[`item.open`]><RowOpen /></template>
                 <template #[`item.store`]="{ item }">{{ item.store?.name }}</template>
                 <template #[`item.needed_by`]="{ item }">{{ item.needed_by ? formatDate(item.needed_by) : '—' }}</template>
                 <template #[`item.status`]="{ item }"><v-chip :color="stockRequestStatusColor[item.status]" size="small" variant="tonal">{{ item.status_label }}</v-chip></template>

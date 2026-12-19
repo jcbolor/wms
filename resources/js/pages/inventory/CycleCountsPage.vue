@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { mdiPlus } from '@mdi/js';
 import PageHeader from '../../components/PageHeader.vue';
+import RowOpen from '../../components/RowOpen.vue';
 import FormDialog from '../../components/FormDialog.vue';
 import http from '../../plugins/http';
 import { useAuthStore } from '../../stores/auth';
@@ -39,6 +40,7 @@ const headers = [
     { title: 'Lines', key: 'lines_count', sortable: false, width: 80 },
     { title: 'Status', key: 'status', sortable: false, width: 180 },
     { title: 'Planned', key: 'created_at', sortable: false, width: 150 },
+    { title: '', key: 'open', sortable: false, align: 'end', width: 48 },
 ];
 
 async function load() {
@@ -103,7 +105,7 @@ async function plan() {
 
         <v-card>
             <div class="pa-4">
-                <v-chip-group v-model="status" selected-class="bg-primary text-white" mandatory>
+                <v-chip-group v-model="status" selected-class="bg-primary text-white" mandatory column>
                     <v-chip v-for="item in statuses" :key="item.title" :value="item.value" variant="outlined">{{ item.title }}</v-chip>
                 </v-chip-group>
             </div>
@@ -119,7 +121,8 @@ async function plan() {
                 @update:options="load"
                 @click:row="(_, { item }) => router.push({ name: 'cycle-count', params: { id: item.id } })"
             >
-                <template #[`item.count_no`]="{ item }"><span class="text-mono font-weight-medium">{{ item.count_no }}</span></template>
+                <template #[`item.count_no`]="{ item }"><span class="text-mono font-weight-medium doc-link">{{ item.count_no }}</span></template>
+                <template #[`item.open`]><RowOpen /></template>
                 <template #[`item.warehouse`]="{ item }">{{ item.warehouse?.name }}</template>
                 <template #[`item.status`]="{ item }"><v-chip :color="countStatusColor[item.status]" size="small" variant="tonal">{{ item.status_label }}</v-chip></template>
                 <template #[`item.created_at`]="{ item }">{{ timeAgo(item.created_at) }}</template>

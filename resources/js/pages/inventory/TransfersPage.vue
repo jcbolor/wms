@@ -153,7 +153,7 @@ async function cancel(transfer) {
 
         <v-card>
             <div class="pa-4">
-                <v-chip-group v-model="status" selected-class="bg-primary text-white" mandatory>
+                <v-chip-group v-model="status" selected-class="bg-primary text-white" mandatory column>
                     <v-chip :value="null" variant="outlined">All</v-chip>
                     <v-chip value="pending_approval" variant="outlined">Waiting for approval</v-chip>
                     <v-chip value="approved" variant="outlined">To do</v-chip>

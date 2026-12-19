@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { mdiMagnify, mdiPlus } from '@mdi/js';
 import PageHeader from '../../components/PageHeader.vue';
+import RowOpen from '../../components/RowOpen.vue';
 import ReceiptDialog from '../../components/inbound/ReceiptDialog.vue';
 import http from '../../plugins/http';
 import { useAuthStore } from '../../stores/auth';
@@ -43,6 +44,7 @@ const headers = [
     { title: 'Lines', key: 'lines_count', sortable: false, width: 80 },
     { title: 'Status', key: 'status', sortable: false, width: 140 },
     { title: 'Created', key: 'created_at', sortable: false, width: 150 },
+    { title: '', key: 'open', sortable: false, align: 'end', width: 48 },
 ];
 
 const canReceive = computed(() => auth.can('receiving.perform'));
@@ -78,7 +80,7 @@ watch([search, status], () => {
         <v-card>
             <div class="d-flex flex-wrap align-center ga-3 pa-4">
                 <v-text-field v-model="search" :prepend-inner-icon="mdiMagnify" placeholder="Receipt, reference or supplier" density="compact" hide-details clearable style="min-width: 240px; max-width: 340px" />
-                <v-chip-group v-model="status" selected-class="bg-primary text-white" mandatory>
+                <v-chip-group v-model="status" selected-class="bg-primary text-white" mandatory column>
                     <v-chip v-for="item in statuses" :key="item.title" :value="item.value" variant="outlined">{{ item.title }}</v-chip>
                 </v-chip-group>
             </div>
@@ -94,7 +96,8 @@ watch([search, status], () => {
                 @update:options="load"
                 @click:row="(_, { item }) => router.push({ name: 'receipt', params: { id: item.id } })"
             >
-                <template #[`item.receipt_no`]="{ item }"><span class="text-mono font-weight-medium">{{ item.receipt_no }}</span></template>
+                <template #[`item.receipt_no`]="{ item }"><span class="text-mono font-weight-medium doc-link">{{ item.receipt_no }}</span></template>
+                <template #[`item.open`]><RowOpen /></template>
                 <template #[`item.reference`]="{ item }">{{ item.reference || '—' }}</template>
                 <template #[`item.supplier_name`]="{ item }">{{ item.supplier_name || '—' }}</template>
                 <template #[`item.status`]="{ item }">

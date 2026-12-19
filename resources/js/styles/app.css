@@ -77,3 +77,12 @@
     /* Codes such as SMP-EYE-01-BLK stay on one line instead of breaking at each hyphen. */
     white-space: nowrap;
 }
+
+/* Rows that open a record: the record's number reads as a link, and the row ends in an arrow
+   ("Open ›" on phones, where each row is a card). */
+.v-data-table__tr--clickable { cursor: pointer; }
+.v-data-table__tr--clickable .doc-link { color: rgb(var(--v-theme-primary)); }
+.v-data-table__tr--clickable:hover .doc-link { text-decoration: underline; text-underline-offset: 3px; }
+.row-open { display: inline-flex; align-items: center; gap: 2px; color: rgb(var(--v-theme-primary)); font-weight: 500; }
+.row-open__label { display: none; }
+.v-data-table__tr--mobile .row-open__label { display: inline; }
