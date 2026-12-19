@@ -2,17 +2,19 @@
 
 namespace App\Notifications;
 
+use App\Notifications\Concerns\ReachesPeople;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use NotificationChannels\WebPush\WebPushMessage;
 
 /**
  * The nightly ledger check found stock figures that do not add up.
  */
 class LedgerCheckFailed extends Notification implements ShouldQueue
 {
-    use Queueable;
+    use Queueable, ReachesPeople;
 
     /**
      * @param  list<string>  $problems  the first few problems found, as sentences
@@ -27,7 +29,17 @@ class LedgerCheckFailed extends Notification implements ShouldQueue
      */
     public function via(object $notifiable): array
     {
-        return ['mail'];
+        return $this->channels($notifiable, email: true);
+    }
+
+    public function toWebPush(object $notifiable, mixed $notification): WebPushMessage
+    {
+        return $this->push(
+            'Stock ledger check failed',
+            "{$this->problemCount} ".($this->problemCount === 1 ? 'problem' : 'problems').' found tonight. Stock figures may be wrong until it is fixed.',
+            '/dashboard',
+            'ledger-check',
+        );
     }
 
     public function toMail(object $notifiable): MailMessage

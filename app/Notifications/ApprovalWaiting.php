@@ -2,11 +2,13 @@
 
 namespace App\Notifications;
 
+use App\Notifications\Concerns\ReachesPeople;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Str;
+use NotificationChannels\WebPush\WebPushMessage;
 
 /**
  * An approval step is waiting for the recipient, or has run past its time limit and is now
@@ -17,7 +19,7 @@ use Illuminate\Support\Str;
  */
 class ApprovalWaiting extends Notification implements ShouldQueue
 {
-    use Queueable;
+    use Queueable, ReachesPeople;
 
     public function __construct(
         public string $actionLabel,
@@ -25,6 +27,7 @@ class ApprovalWaiting extends Notification implements ShouldQueue
         public string $requesterName,
         public string $stepLabel,
         public bool $overdue = false,
+        public bool $email = true,
     ) {
         $this->afterCommit();
     }
@@ -34,7 +37,17 @@ class ApprovalWaiting extends Notification implements ShouldQueue
      */
     public function via(object $notifiable): array
     {
-        return ['mail'];
+        return $this->channels($notifiable, $this->email);
+    }
+
+    public function toWebPush(object $notifiable, mixed $notification): WebPushMessage
+    {
+        return $this->push(
+            ($this->overdue ? 'Overdue: ' : 'Approval needed: ').Str::lcfirst($this->actionLabel),
+            "{$this->summary} · from {$this->requesterName}",
+            '/approvals',
+            'approvals',
+        );
     }
 
     public function toMail(object $notifiable): MailMessage

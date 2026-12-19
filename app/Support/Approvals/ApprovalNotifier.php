@@ -12,9 +12,9 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Notification;
 
 /**
- * Emails the people an approval request is waiting for, and its requester once it is decided.
- *
- * Nothing is sent when the customer has turned email notifications off.
+ * Tells the people an approval request is waiting for, and its requester once it is decided:
+ * by email when the company has email notifications on, and by push on devices where the
+ * person turned notifications on.
  */
 class ApprovalNotifier
 {
@@ -39,7 +39,7 @@ class ApprovalNotifier
     {
         $step = $request->currentStep();
 
-        if ($request->status !== ApprovalStatus::Pending || $step === null || ! $this->enabled($request)) {
+        if ($request->status !== ApprovalStatus::Pending || $step === null) {
             return;
         }
 
@@ -59,9 +59,7 @@ class ApprovalNotifier
             return false;
         }
 
-        if ($this->enabled($request)) {
-            $this->notifyRole($request, $roleId, overdue: true);
-        }
+        $this->notifyRole($request, $roleId, overdue: true);
 
         return true;
     }
@@ -71,7 +69,7 @@ class ApprovalNotifier
      */
     public function decided(ApprovalRequest $request): void
     {
-        if (! in_array($request->status, [ApprovalStatus::Approved, ApprovalStatus::Rejected], true) || ! $this->enabled($request)) {
+        if (! in_array($request->status, [ApprovalStatus::Approved, ApprovalStatus::Rejected], true)) {
             return;
         }
 
@@ -89,6 +87,7 @@ class ApprovalNotifier
             $lastDecision?->user?->name,
             $lastDecision?->comment,
             $this->pathTo($request),
+            $this->emailsOn($request),
         ));
     }
 
@@ -118,6 +117,7 @@ class ApprovalNotifier
             $request->loadMissing('requester')->requester?->name ?? 'someone',
             ($stepCount > 1 ? "step {$step['sequence']} of {$stepCount}, " : '').($step['role_name'] ?? 'approval'),
             $overdue,
+            $this->emailsOn($request),
         ));
     }
 
@@ -140,7 +140,7 @@ class ApprovalNotifier
             ->get();
     }
 
-    private function enabled(ApprovalRequest $request): bool
+    private function emailsOn(ApprovalRequest $request): bool
     {
         return (bool) Customer::query()->findOrFail($request->customer_id)->setting('email_notifications');
     }

@@ -21,6 +21,7 @@ use App\Http\Controllers\Api\MasterData\WarehouseController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\Outbound\StockRequestController;
 use App\Http\Controllers\Api\PermissionController;
+use App\Http\Controllers\Api\PushSubscriptionController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\Returns\StockReturnController;
 use App\Http\Controllers\Api\RoleController;
@@ -184,5 +185,8 @@ Route::middleware(['auth:sanctum', 'customer'])->group(function () {
     // Top bar
     Route::get('/search', SearchController::class)->middleware('throttle:120,1')->name('search');
     Route::get('/notifications', NotificationController::class)->name('notifications');
+    Route::get('/push/key', [PushSubscriptionController::class, 'key'])->name('push.key');
+    Route::post('/push/subscriptions', [PushSubscriptionController::class, 'store'])->name('push.subscribe');
+    Route::delete('/push/subscriptions', [PushSubscriptionController::class, 'destroy'])->name('push.unsubscribe');
     Route::get('/calendar', CalendarController::class)->name('calendar');
 });

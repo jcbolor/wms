@@ -91,9 +91,8 @@ class DemoData
         $this->currentCustomer->runAs($customer->id, function () use ($say): void {
             $this->assertReady();
 
-            // Demo accounts must never email anyone while the demo is built.
-            $settings = $this->customer->settings ?? [];
-            $this->customer->update(['settings' => [...$settings, 'email_notifications' => false]]);
+            // Nobody is emailed or pushed while the demo is built.
+            config(['warepro.notifications_paused' => true]);
 
             try {
                 DB::transaction(function () use ($say): void {
@@ -107,7 +106,7 @@ class DemoData
             } finally {
                 Carbon::setTestNow();
                 Auth::forgetGuards();
-                $this->customer->update(['settings' => $settings]);
+                config(['warepro.notifications_paused' => false]);
             }
         });
     }

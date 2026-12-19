@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useDisplay } from 'vuetify';
 import {
-    mdiChevronDoubleLeft, mdiChevronDoubleRight, mdiChevronDown, mdiExportVariant, mdiLockReset, mdiLogout, mdiMonitorArrowDown, mdiMagnify, mdiWarehouse, mdiWeatherNight, mdiWhiteBalanceSunny,
+    mdiBellOffOutline, mdiBellRingOutline, mdiChevronDoubleLeft, mdiChevronDoubleRight, mdiChevronDown, mdiExportVariant, mdiLockReset, mdiLogout, mdiMonitorArrowDown, mdiMagnify, mdiWarehouse, mdiWeatherNight, mdiWhiteBalanceSunny,
 } from '@mdi/js';
 import GlobalSearch from '../components/topbar/GlobalSearch.vue';
 import NotificationsMenu from '../components/topbar/NotificationsMenu.vue';
@@ -13,6 +13,8 @@ import { useAuthStore } from '../stores/auth';
 import { useInboxStore } from '../stores/inbox';
 import { useThemeMode } from '../composables/useThemeMode';
 import { usePwaInstall } from '../composables/usePwaInstall';
+import { usePushNotifications } from '../composables/usePushNotifications';
+import { useNotifyStore } from '../stores/notify';
 import { initials } from '../lib/format';
 import { navigation } from './navigation';
 
@@ -37,6 +39,26 @@ const passwordOpen = ref(false);
 const { canInstall, needsIosSteps, install } = usePwaInstall();
 const iosStepsOpen = ref(false);
 
+const notify = useNotifyStore();
+const push = usePushNotifications();
+const { available: pushAvailable, subscribed: pushOn, busy: pushBusy } = push;
+push.check();
+
+async function togglePush() {
+    if (pushOn.value) {
+        await push.turnOff();
+        notify.success('Notifications turned off on this device.');
+    } else if (push.needsInstall.value) {
+        iosStepsOpen.value = true;
+    } else if (push.blocked.value) {
+        notify.error('Notifications are blocked for WarePro. Allow them in this browser\'s site settings, then try again.');
+    } else if (await push.turnOn()) {
+        notify.success('Notifications are on. You will be told here when work is waiting for you.');
+    } else {
+        notify.error('Notifications were not allowed.');
+    }
+}
+
 function installApp() {
     if (needsIosSteps.value) {
         iosStepsOpen.value = true;
@@ -52,6 +74,7 @@ const sections = computed(() => navigation
 const showCalendar = computed(() => auth.canAny(['stock_requests.view', 'stock_requests.create', 'picking.perform', 'packing.perform', 'dispatch.perform', 'deliveries.confirm']));
 
 async function signOut() {
+    await push.forgetDevice();
     await auth.signOut();
     await router.push({ name: 'login' });
 }
@@ -136,6 +159,14 @@ async function signOut() {
                     <v-list density="compact" class="py-1">
                         <v-list-item class="d-sm-none" :prepend-icon="isDark ? mdiWhiteBalanceSunny : mdiWeatherNight" :title="isDark ? 'Light theme' : 'Dark theme'" @click="setTheme(isDark ? 'light' : 'dark')" />
                         <v-list-item v-if="canInstall" :prepend-icon="mdiMonitorArrowDown" title="Install app" subtitle="Open WarePro like any other app" @click="installApp" />
+                        <v-list-item
+                            v-if="pushAvailable"
+                            :prepend-icon="pushOn ? mdiBellOffOutline : mdiBellRingOutline"
+                            :title="pushOn ? 'Turn off notifications' : 'Turn on notifications'"
+                            :subtitle="pushOn ? 'On for this device' : 'Get alerts on this device'"
+                            :disabled="pushBusy"
+                            @click="togglePush"
+                        />
                         <v-list-item :prepend-icon="mdiLockReset" title="Change password" @click="passwordOpen = true" />
                         <v-list-item :prepend-icon="mdiLogout" title="Sign out" @click="signOut" />
                     </v-list>

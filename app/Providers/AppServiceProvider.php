@@ -20,6 +20,7 @@ use App\Models\Supplier;
 use App\Models\TransferRequest;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Support\Dashboard\WorkAlerts;
 use App\Support\Tenancy\CurrentCustomer;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Database\Eloquent\Model;
@@ -54,6 +55,11 @@ class AppServiceProvider extends ServiceProvider
         DB::prohibitDestructiveCommands($this->app->isProduction());
 
         Vite::prefetch(concurrency: 3);
+
+        // New floor work is pushed to the people who do it as soon as it is waiting for them.
+        foreach (WorkAlerts::watchedModels() as $model) {
+            $model::saved(fn ($record) => app(WorkAlerts::class)->saved($record));
+        }
 
         // The emailed link opens the app's own reset page. The email address is typed there,
         // not carried in the link, so it never sits in browser history or server logs.

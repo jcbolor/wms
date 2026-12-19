@@ -316,7 +316,7 @@ class OutboundService
             }
 
             $requester = $request->requester;
-            if ($customer->setting('email_notifications') && $requester?->is_active && $requester->isNot($user)) {
+            if ($requester?->is_active && $requester->isNot($user)) {
                 $requester->notify(new StockRequestDispatched(
                     $request->id,
                     $request->request_no,
@@ -325,6 +325,7 @@ class OutboundService
                     $dispatch->driver_name,
                     $dispatch->vehicle_plate,
                     $request->packages()->count(),
+                    (bool) $customer->setting('email_notifications'),
                 ));
             }
 

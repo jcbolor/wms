@@ -48,6 +48,8 @@ export default defineConfig({
             workbox: {
                 // One file, so nothing has to be fetched relative to the worker's URL.
                 inlineWorkboxRuntime: true,
+                // Push notifications: shown and opened by public/push-handler.js.
+                importScripts: ['/push-handler.js'],
                 globPatterns: ['**/*.{js,css,woff2,svg}'],
                 // Precache entries are built relative to public/build; prefix them so they resolve from /.
                 modifyURLPrefix: { '': '/build/' },

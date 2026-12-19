@@ -11,6 +11,9 @@ return [
     |
     */
 
+    // Set at run time (not in .env) to hold back every email and push, e.g. while demo data is built.
+    'notifications_paused' => false,
+
     'settings' => [
         // How stock is chosen for picking: "fifo" (oldest stock first) or "fefo" (earliest expiry first).
         'allocation_strategy' => 'fifo',

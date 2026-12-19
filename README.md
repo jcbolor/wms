@@ -96,6 +96,7 @@ cd ~/htdocs/wms.bizlabitsolutions.com
 | Create the accounts and approval rules (safe to run again) | `php artisan db:seed --force` |
 | **Demo:** accounts, approval rules and demo data in one go | `php artisan db:seed --class=DemoSeeder --force` |
 | Clear all stock and data (before go-live, or to redo the demo) | `php artisan warepro:reset-data` |
+| Turn on phone notifications (once) | `php artisan webpush:vapid` then `./deploy.sh` |
 | Add or reset an administrator | `php artisan warepro:create-admin` |
 | Check that stock figures add up | `php artisan warepro:verify-ledger` |
 | Rebuild stock figures if the check reports drift | `php artisan warepro:rebuild-balances` |
@@ -248,6 +249,34 @@ To redo a demo: `warepro:reset-data`, then `warepro:demo-data`.
 
 The stock ledger normally refuses deletes; this command lifts that lock only while it deletes and
 always puts it back, then runs the ledger check.
+
+### Phone and desktop notifications (push)
+
+Free, with no third-party account: the browser's own push service delivers them. Set up once:
+
+```sh
+php artisan webpush:vapid
+./deploy.sh
+```
+
+The first command writes `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` into `.env`. Run it **only once**:
+new keys disconnect every device that already turned notifications on. Back up those two lines with
+the rest of `.env`. Pushes are sent by Horizon (step 5), like emails.
+
+Then each person, on each phone or computer: their name at the top right → **Turn on notifications**,
+and allow it when the browser asks. On iPhone and iPad, first install WarePro to the home screen
+(Safari → Share → Add to Home Screen, iOS 16.4 or newer), then turn it on from the installed app.
+Signing out turns notifications off on that device.
+
+What gets pushed, only to people whose role does that work, and never to the person who did the
+previous step:
+
+- approvals waiting, overdue, approved or rejected, stock on its way, ledger check failed
+  (the same events as the emails, sent whether or not email is set up);
+- floor work: a delivery to count or recount, stock on the dock to put away, a transfer to carry
+  out, a request to pick, pack or dispatch, a box to verify, a count or recount, a return to decide.
+
+Tapping a notification opens the page to act on.
 
 ### Email (Brevo)
 
