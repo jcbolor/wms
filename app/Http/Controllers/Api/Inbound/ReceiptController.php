@@ -6,6 +6,7 @@ use App\Enums\Permission;
 use App\Enums\ReceiptStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ReceiptResource;
+use App\Models\Customer;
 use App\Models\DocumentSequence;
 use App\Models\Receipt;
 use App\Models\Sku;
@@ -62,6 +63,10 @@ class ReceiptController extends Controller
     public function store(Request $request): JsonResponse
     {
         $data = $this->validated($request);
+
+        if (! $request->boolean('confirm_duplicate')) {
+            $this->refuseLikelyDuplicate($data);
+        }
 
         $receipt = DB::transaction(function () use ($data): Receipt {
             $receipt = Receipt::create([
@@ -143,6 +148,44 @@ class ReceiptController extends Controller
     private function loaded(Receipt $receipt): Receipt
     {
         return $receipt->load(['warehouse', 'receiver', 'checker', 'lines.sku.product', 'lines.unit', 'approvalRequest.decisions.user', 'approvalRequest.requester']);
+    }
+
+    /**
+     * The same delivery entered twice would be counted into stock twice. One purchase order can
+     * arrive in several deliveries, so this only asks: the person confirms with `confirm_duplicate`.
+     *
+     * @param  array<string, mixed>  $data
+     *
+     * @throws ValidationException
+     */
+    private function refuseLikelyDuplicate(array $data): void
+    {
+        $days = (int) Customer::query()->findOrFail(app(CurrentCustomer::class)->id())->setting('duplicate_reference_days');
+        $reference = trim((string) ($data['reference'] ?? ''));
+
+        if ($days === 0 || $reference === '') {
+            return;
+        }
+
+        $earlier = Receipt::query()
+            ->where('reference', $reference)
+            ->when(isset($data['supplier_id']), fn ($query) => $query->where('supplier_id', $data['supplier_id']), fn ($query) => $query->whereNull('supplier_id'))
+            ->where('status', '!=', ReceiptStatus::Cancelled)
+            ->where('created_at', '>=', now()->subDays($days))
+            ->latest('id')
+            ->limit(3)
+            ->get();
+
+        if ($earlier->isEmpty()) {
+            return;
+        }
+
+        $from = isset($data['supplier_name']) ? " from {$data['supplier_name']}" : '';
+        $list = $earlier->map(fn (Receipt $receipt) => "{$receipt->receipt_no} ({$receipt->status->label()}, {$receipt->created_at->diffForHumans()})")->join(', ');
+
+        throw ValidationException::withMessages([
+            'duplicate_reference' => "Reference {$reference}{$from} is already on {$list}. If this is the same delivery, it would be counted into stock twice.",
+        ]);
     }
 
     /**

@@ -3,10 +3,12 @@
 use App\Enums\ApprovalAction;
 use App\Enums\LocationKind;
 use App\Enums\Permission;
+use App\Enums\ReceiptStatus;
 use App\Enums\StockStatus;
 use App\Models\ApprovalRequest;
 use App\Models\ApprovalRule;
 use App\Models\Customer;
+use App\Models\Receipt;
 use App\Models\Role;
 use App\Models\StockBalance;
 use App\Models\Supplier;
@@ -154,4 +156,39 @@ it('refuses another company\'s supplier or an inactive one', function () {
             'lines' => [['sku_id' => $this->sku->id, 'uom_id' => $this->sku->base_uom_id, 'expected_quantity' => 10]],
         ])->assertUnprocessable()->assertJsonValidationErrors('supplier_id');
     }
+});
+
+it('asks before saving a second receipt with the same supplier and reference', function () {
+    $supplier = asCustomer($this->customer, fn () => Supplier::factory()->create(['name' => 'Asia Sports']));
+    $receipt = fn (array $extra = []) => $this->actingAs($this->receiver)->postJson('/api/receipts', [
+        'warehouse_id' => $this->warehouse->id,
+        'supplier_id' => $supplier->id,
+        'reference' => '1234',
+        'lines' => [['sku_id' => $this->sku->id, 'uom_id' => $this->sku->base_uom_id, 'expected_quantity' => 5]],
+        ...$extra,
+    ]);
+
+    $first = $receipt()->assertCreated()->json('data.receipt_no');
+
+    $receipt()->assertUnprocessable()->assertJsonValidationErrors('duplicate_reference')
+        ->assertJsonPath('errors.duplicate_reference.0', fn (string $message) => str_contains($message, "Reference 1234 from Asia Sports is already on {$first}"));
+    $receipt(['confirm_duplicate' => true])->assertCreated();
+    $receipt(['reference' => '5678'])->assertCreated();
+});
+
+it('does not ask about a cancelled receipt, an old one, or when the company turned it off', function () {
+    $again = fn () => $this->actingAs($this->receiver)->postJson('/api/receipts', ['warehouse_id' => $this->warehouse->id, 'reference' => 'PO-1001', 'lines' => [['sku_id' => $this->sku->id, 'uom_id' => $this->sku->base_uom_id, 'expected_quantity' => 1]]]);
+    $cancelAll = fn () => asCustomer($this->customer, fn () => Receipt::query()->where('reference', 'PO-1001')->update(['status' => ReceiptStatus::Cancelled]));
+
+    createReceipt();
+    $again()->assertUnprocessable();
+    $cancelAll();
+    $again()->assertCreated();
+
+    $this->customer->update(['settings' => ['duplicate_reference_days' => 0]]);
+    $again()->assertCreated();
+
+    $this->customer->update(['settings' => ['duplicate_reference_days' => 30]]);
+    $this->travel(31)->days();
+    $again()->assertCreated();
 });

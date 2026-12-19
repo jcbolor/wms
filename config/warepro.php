@@ -30,6 +30,10 @@ return [
         // Whether what a request could not ship is carried to a new request that fills when stock arrives.
         'create_backorders' => true,
 
+        // Days within which a new receipt with the same supplier and reference as an earlier one
+        // asks "Same delivery?" before saving. 0 turns the question off.
+        'duplicate_reference_days' => 30,
+
         // Whether people are emailed when an approval waits for them, when their request is
         // decided, and when their stock is dispatched.
         'email_notifications' => true,

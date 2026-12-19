@@ -6,6 +6,7 @@ import SkuPicker from '../SkuPicker.vue';
 import http from '../../plugins/http';
 import { useForm } from '../../composables/useForm';
 import { useAuthStore } from '../../stores/auth';
+import { confirm } from '../../composables/useConfirm';
 
 const props = defineProps({ warehouses: { type: Array, required: true }, warehouseId: { type: Number, default: null } });
 const open = defineModel({ type: Boolean });
@@ -37,15 +38,27 @@ function pickSku(line, sku) {
     line.uom_id = sku?.units?.[0]?.uom_id ?? null;
 }
 
-async function save() {
+async function save(confirmDuplicate = false) {
     const saved = await submit({
         create: '/api/receipts',
         payload: () => ({
             ...form,
+            confirm_duplicate: confirmDuplicate,
             lines: form.lines.map(({ sku, ...line }) => Object.fromEntries(Object.entries(line).filter(([key, value]) => value !== '' && !(key === 'unit_cost' && !canCost.value)))),
         }),
         success: (receipt) => `${receipt.receipt_no} was created.`,
     });
+    // Same supplier and reference as a recent receipt: ask before counting a delivery twice.
+    const duplicate = errors.value.duplicate_reference;
+    if (!saved && duplicate && await confirm({
+        title: 'Same delivery?',
+        text: Array.isArray(duplicate) ? duplicate[0] : duplicate,
+        confirmText: 'Save anyway',
+        cancelText: 'Go back',
+        color: 'warning',
+    })) {
+        return save(true);
+    }
     if (saved) {
         emit('saved', saved);
     }

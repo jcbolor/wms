@@ -9,7 +9,7 @@ import { errorMessage, validationErrors } from '../../lib/errors';
 
 const notify = useNotifyStore();
 const tab = ref('general');
-const settings = reactive({ allocation_strategy: 'fifo', over_receipt_tolerance_percent: 0, require_receiving_check: true, require_pack_verification: true, create_backorders: true, email_notifications: true, document_prefixes: {} });
+const settings = reactive({ allocation_strategy: 'fifo', over_receipt_tolerance_percent: 0, require_receiving_check: true, require_pack_verification: true, create_backorders: true, duplicate_reference_days: 30, email_notifications: true, document_prefixes: {} });
 const errors = useFieldErrors(settings);
 const saving = ref(false);
 
@@ -68,6 +68,16 @@ onMounted(async () => Object.assign(settings, (await http.get('/api/settings')).
                                 hint="Receiving more than expected by more than this needs approval."
                                 persistent-hint
                                 :error-messages="errors.over_receipt_tolerance_percent"
+                                class="mb-4"
+                            />
+                            <v-text-field
+                                v-model.number="settings.duplicate_reference_days"
+                                label="Ask about a repeated delivery reference within"
+                                suffix="days"
+                                type="number"
+                                hint="A new receipt with the same supplier and reference as one in this period asks “Same delivery?”. 0 turns it off."
+                                persistent-hint
+                                :error-messages="errors.duplicate_reference_days"
                                 class="mb-4"
                             />
                             <v-switch v-model="settings.require_receiving_check" label="A second person recounts every receipt" hide-details />
