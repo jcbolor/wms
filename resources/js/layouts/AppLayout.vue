@@ -15,7 +15,7 @@ import { useAuthStore } from '../stores/auth';
 import { useInboxStore } from '../stores/inbox';
 import { useThemeMode } from '../composables/useThemeMode';
 import { usePwaInstall } from '../composables/usePwaInstall';
-import { usePushNotifications } from '../composables/usePushNotifications';
+import { pushFailure, usePushNotifications } from '../composables/usePushNotifications';
 import { useNotifyStore } from '../stores/notify';
 import { initials } from '../lib/format';
 import { navigation } from './navigation';
@@ -54,10 +54,16 @@ async function togglePush() {
         iosStepsOpen.value = true;
     } else if (push.blocked.value) {
         notify.error('Notifications are blocked for WarePro. Allow them in this browser\'s site settings, then try again.');
-    } else if (await push.turnOn()) {
-        notify.success('Notifications are on. You will be told here when work is waiting for you.');
     } else {
-        notify.error('Notifications were not allowed.');
+        try {
+            if (await push.turnOn()) {
+                notify.success('Notifications are on. You will be told here when work is waiting for you.');
+            } else {
+                notify.error('Notifications were not allowed.');
+            }
+        } catch (error) {
+            notify.error(`Could not turn on notifications: ${pushFailure(error)}`);
+        }
     }
 }
 

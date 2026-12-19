@@ -183,7 +183,30 @@ the site comes back on the previous code.
    Both commands must start with `cd`, with `/usr/bin/php8.4` right before `artisan`. If Horizon stays
    inactive, `tail -20 storage/logs/horizon.log` shows why.
 
-6. **Speed (server admin, once).** PHP OPcache, in the PHP-FPM `php.ini`:
+6. **Web server: let the app serve its service worker (required).** CloudPanel's nginx answers every
+   `.js` address itself, so `/sw.js` (which the app builds and serves) gets a 404, and the installable
+   app, its offline cache, update prompts and **push notifications** cannot work. In CloudPanel: the site
+   → **Vhost**, and inside the `server { }` block for port 443 add:
+
+   ```nginx
+   location = /sw.js {
+       rewrite ^ /index.php last;
+   }
+   location = /push-handler.js {
+       expires off;
+       add_header Cache-Control "no-cache";
+   }
+   ```
+
+   Save, then check it from any computer:
+
+   ```sh
+   curl -sI https://wms.bizlabitsolutions.com/sw.js | head -3   # must show 200 and application/javascript
+   ```
+
+   Phones that opened WarePro before this pick it up after the app is closed and reopened.
+
+7. **Speed (server admin, once).** PHP OPcache, in the PHP-FPM `php.ini`:
 
    ```
    opcache.enable=1
@@ -264,7 +287,8 @@ php artisan webpush:vapid
 ./deploy.sh
 ```
 
-The first command writes `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` into `.env`. Run it **only once**:
+It also needs the web server step for `/sw.js` (step 6). The first command writes
+`VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` into `.env`. Run it **only once**:
 new keys disconnect every device that already turned notifications on. Back up those two lines with
 the rest of `.env`. Pushes are sent by Horizon (step 5), like emails.
 

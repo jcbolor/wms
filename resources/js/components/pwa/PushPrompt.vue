@@ -1,7 +1,7 @@
 <script setup>
 import { onMounted, ref } from 'vue';
 import { mdiBellRingOutline } from '@mdi/js';
-import { usePushNotifications } from '../../composables/usePushNotifications';
+import { pushFailure, usePushNotifications } from '../../composables/usePushNotifications';
 import { useNotifyStore } from '../../stores/notify';
 
 /**
@@ -19,10 +19,14 @@ onMounted(async () => {
 
 async function turnOn() {
     open.value = false;
-    if (await push.turnOn()) {
-        notify.success('Notifications are on. You will be told here when work is waiting for you.');
-    } else {
-        notify.error('Notifications were not allowed. You can turn them on later from the menu under your name.');
+    try {
+        if (await push.turnOn()) {
+            notify.success('Notifications are on. You will be told here when work is waiting for you.');
+        } else {
+            notify.error('Notifications were not allowed. You can turn them on later from the menu under your name.');
+        }
+    } catch (error) {
+        notify.error(`Could not turn on notifications: ${pushFailure(error)}`);
     }
 }
 </script>

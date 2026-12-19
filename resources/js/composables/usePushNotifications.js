@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue';
 import http from '../plugins/http';
+import { errorMessage } from '../lib/errors';
 
 /**
  * Phone and desktop notifications for the signed-in person on this device.
@@ -32,6 +33,11 @@ function recall(storage, key) {
     }
 }
 
+/** Why turning notifications on failed: the server's message, or the browser's own reason. */
+export function pushFailure(error) {
+    return error?.response ? errorMessage(error) : (error?.message || 'unknown reason');
+}
+
 /** Called by the sign-in screen, so the next screen offers notifications once. */
 export function offerPushAfterSignIn() {
     remember(sessionStorage, JUST_SIGNED_IN, '1');
@@ -42,6 +48,19 @@ const subscribed = ref(false);
 const permission = ref(supported ? Notification.permission : 'unsupported');
 const busy = ref(false);
 let checking = null;
+
+/**
+ * The app's background worker, which receives pushes. It can fail to load (for example when
+ * the web server does not pass /sw.js to the app), so this gives up instead of waiting forever.
+ */
+async function readyWorker() {
+    const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error(
+        "WarePro's background service is not running on this device. Close and reopen WarePro, then try again. "
+        + 'If it keeps happening, the server is not serving /sw.js (see "Phone and desktop notifications" in the README).',
+    )), 10000));
+
+    return Promise.race([navigator.serviceWorker.ready, timeout]);
+}
 
 /** The server's key arrives as base64url; the browser wants raw bytes. */
 function keyBytes(base64) {
@@ -81,6 +100,10 @@ export function usePushNotifications() {
         return checking;
     }
 
+    /**
+     * Ask the browser, register this device with its push service, and tell the server.
+     * Resolves false when the person declines; throws with the reason when it fails.
+     */
     async function turnOn() {
         busy.value = true;
         try {
@@ -88,7 +111,7 @@ export function usePushNotifications() {
             if (permission.value !== 'granted') {
                 return false;
             }
-            const registration = await navigator.serviceWorker.ready;
+            const registration = await readyWorker();
             const subscription = (await registration.pushManager.getSubscription())
                 ?? await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey.value) });
             const json = subscription.toJSON();
