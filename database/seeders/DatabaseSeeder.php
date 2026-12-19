@@ -2,9 +2,12 @@
 
 namespace Database\Seeders;
 
+use App\Enums\ApprovalAction;
+use App\Models\ApprovalRule;
 use App\Models\Customer;
 use App\Models\Role;
 use App\Models\User;
+use App\Support\Approvals\SaveApprovalRule;
 use App\Support\Tenancy\CurrentCustomer;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Artisan;
@@ -30,7 +33,13 @@ class DatabaseSeeder extends Seeder
     ];
 
     /**
-     * Seed the permission catalog, the company with its default roles, and one account per role.
+     * Who approves the starter approval rules. Admins change the rules on the Approval rules page.
+     */
+    private const STARTER_APPROVER_ROLE = 'warehouse_manager';
+
+    /**
+     * Seed the permission catalog, the company with its default roles, one account per role, and
+     * a starter approval rule for every action that has none.
      * A developer's machine also gets sample warehouses, stores and SKUs.
      *
      * New accounts get DEFAULT_PASSWORD, or WAREPRO_SEED_PASSWORD from .env when set. Existing
@@ -47,10 +56,39 @@ class DatabaseSeeder extends Seeder
 
         $this->call(DefaultRolesSeeder::class);
         $this->seedTeam($customer, config('warepro.seed.password') ?: self::DEFAULT_PASSWORD);
+        $this->seedStarterApprovalRules($customer);
 
         if (app()->isLocal()) {
             $this->callWith(SampleDataSeeder::class, ['customer' => $customer]);
         }
+    }
+
+    /**
+     * One step, no automatic approval, for each action without a rule. Existing rules, on or off,
+     * are left alone.
+     */
+    private function seedStarterApprovalRules(Customer $customer): void
+    {
+        app(CurrentCustomer::class)->runAs($customer->id, function (): void {
+            $approver = Role::query()->where('code', self::STARTER_APPROVER_ROLE)->first();
+            if ($approver === null) {
+                return;
+            }
+
+            $existing = ApprovalRule::query()->pluck('action')->map(fn (ApprovalAction $action) => $action->value)->all();
+
+            foreach (ApprovalAction::cases() as $action) {
+                if (! in_array($action->value, $existing, true)) {
+                    app(SaveApprovalRule::class)->handle(new ApprovalRule, [
+                        'action' => $action->value,
+                        'name' => $action->label().' approval',
+                        'is_active' => true,
+                        'steps' => [['role_id' => $approver->id]],
+                    ]);
+                    $this->command?->line("  approval rule: {$action->label()} → {$approver->name}");
+                }
+            }
+        });
     }
 
     private function seedTeam(Customer $customer, ?string $password): void

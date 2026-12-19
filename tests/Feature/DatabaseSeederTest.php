@@ -1,5 +1,7 @@
 <?php
 
+use App\Enums\ApprovalAction;
+use App\Models\ApprovalRule;
 use App\Models\Customer;
 use App\Models\User;
 use App\Models\Warehouse;
@@ -61,4 +63,17 @@ it('leaves alone an account that belongs to another company', function () {
 
     expect($other->fresh()->customer_id)->toBe($other->customer_id)
         ->and(Hash::check('server-only-secret', $other->fresh()->password))->toBeFalse();
+});
+
+it('gives every action a starter approval rule once, leaving existing rules alone', function () {
+    seedOnServer();
+    $company = Customer::query()->where('code', config('warepro.seed.company_code'))->sole();
+    asCustomer($company, fn () => ApprovalRule::query()->where('action', ApprovalAction::BinTransfer)->update(['is_active' => false]));
+
+    seedOnServer();
+
+    $rules = asCustomer($company, fn () => ApprovalRule::query()->with('steps.role')->get());
+    expect($rules)->toHaveCount(count(ApprovalAction::cases()))
+        ->and($rules->firstWhere('action', ApprovalAction::BinTransfer)->is_active)->toBeFalse()
+        ->and($rules->flatMap->steps->pluck('role.code')->unique()->values()->all())->toBe(['warehouse_manager']);
 });

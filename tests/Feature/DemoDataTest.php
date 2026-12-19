@@ -5,23 +5,15 @@ use App\Models\ApprovalRule;
 use App\Models\Customer;
 use App\Models\DocumentSequence;
 use App\Models\Product;
-use App\Models\Role;
 use App\Models\StockTransaction;
 use App\Models\User;
-use App\Support\Approvals\SaveApprovalRule;
 use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\DemoSeeder;
 
-/** The team accounts as `db:seed --force` creates them on the server, with starter approval rules. */
+/** The team accounts and starter approval rules, as `db:seed --force` creates them on the server. */
 beforeEach(function () {
     $this->artisan('db:seed', ['--class' => DatabaseSeeder::class, '--force' => true])->assertSuccessful();
     $this->company = Customer::query()->where('code', config('warepro.seed.company_code'))->sole();
-
-    asCustomer($this->company, function () {
-        $manager = Role::query()->where('code', 'warehouse_manager')->sole();
-        foreach (ApprovalAction::cases() as $action) {
-            app(SaveApprovalRule::class)->handle(new ApprovalRule, ['action' => $action->value, 'name' => $action->label(), 'steps' => [['role_id' => $manager->id]]]);
-        }
-    });
 });
 
 /** @return list<string> */
@@ -76,4 +68,11 @@ it('deletes nothing unless the company code is typed', function () {
         ->assertFailed();
 
     expect(asCustomer($this->company, fn () => StockTransaction::query()->count()))->toBeGreaterThan(0);
+});
+
+it('builds the whole demo in one seed', function () {
+    $this->seed(DemoSeeder::class);
+
+    expect(asCustomer($this->company, fn () => StockTransaction::query()->count()))->toBeGreaterThan(0)
+        ->and(waitingFor('manager@warepro.com'))->toContain('approvals');
 });

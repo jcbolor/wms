@@ -93,13 +93,19 @@ cd ~/htdocs/wms.bizlabitsolutions.com
 | When | Command |
 | --- | --- |
 | Every update after new code is pushed | `./deploy.sh` |
-| Create the company, roles and the five team accounts | `php artisan db:seed --force` |
-| Fill the company with demo data for a client demo | `php artisan warepro:demo-data` |
+| **Demo:** wipe the database and build it with accounts, approval rules and demo data | `php artisan migrate:fresh --seed --seeder=DemoSeeder --force` |
+| **Before go-live only:** wipe the database and build it with accounts and approval rules, no demo | `php artisan migrate:fresh --seed --force` |
+| Add missing accounts and approval rules, changing nothing else | `php artisan db:seed --force` |
+| Add demo data to a company with no stock | `php artisan warepro:demo-data` |
 | Clear everything before real use (or to redo the demo) | `php artisan warepro:reset-data` |
 | Add or reset an administrator | `php artisan warepro:create-admin` |
 | Check that stock figures add up | `php artisan warepro:verify-ledger` |
 | Rebuild stock figures if the check reports drift | `php artisan warepro:rebuild-balances` |
 | See the app's settings at a glance | `php artisan about` |
+
+`migrate:fresh` deletes **everything**, including the audit log and any changed passwords.
+Use it only while demoing. Once real work has started, never run it: use `warepro:reset-data`,
+which keeps accounts, roles, approval rules, settings and the audit log.
 
 ### Every update
 
@@ -131,8 +137,11 @@ the site comes back on the previous code.
 
 2. **Install:** `./deploy.sh`
 
-3. **Accounts:** `php artisan db:seed --force` creates the company, its roles and five team accounts,
-   each with the password `password`. Change them before real use (each person can, under their name
+3. **Accounts and approval rules:** `php artisan db:seed --force` creates the company, its roles, five
+   team accounts (each with the password `password`) and a starter approval rule for every action
+   (Warehouse Manager approves; change them on the Approval rules page). For a demo, use
+   `php artisan migrate:fresh --seed --seeder=DemoSeeder --force` instead: the same, plus demo data.
+   Change the passwords before real use. Change them before real use (each person can, under their name
    at the top right → Change password).
 
    | Account | Role |
@@ -143,19 +152,16 @@ the site comes back on the previous code.
    | staff@warepro.com | Warehouse Staff |
    | requestor@warepro.com | Requestor |
 
-   Running it again is safe: existing accounts keep their passwords.
+   Running it again is safe: existing accounts keep their passwords and existing rules are not changed.
 
-4. **Approval rules:** sign in as admin@warepro.com → Approval rules → **Create starter rules**, and
-   choose who approves (usually Warehouse Manager). Without a rule, an action is refused.
-
-5. **Scheduled tasks.** Add this line to the site user's crontab (`crontab -e`). It runs the nightly
+4. **Scheduled tasks.** Add this line to the site user's crontab (`crontab -e`). It runs the nightly
    ledger check (02:15) and the 15-minute overdue-approval reminders:
 
    ```
    * * * * * cd ~/htdocs/wms.bizlabitsolutions.com && php artisan schedule:run >> /dev/null 2>&1
    ```
 
-6. **Background worker (Horizon).** Emails are sent by Horizon, so keep it running with Supervisor.
+5. **Background worker (Horizon).** Emails are sent by Horizon, so keep it running with Supervisor.
    Create `/etc/supervisor/conf.d/warepro-horizon.conf`:
 
    ```
@@ -171,7 +177,7 @@ the site comes back on the previous code.
    (Adjust the two paths and the user if the site lives elsewhere.) Then
    `sudo supervisorctl reread && sudo supervisorctl update`. Check it with `php artisan horizon:status`.
 
-7. **Speed (server admin, once).** PHP OPcache, in the PHP-FPM `php.ini`:
+6. **Speed (server admin, once).** PHP OPcache, in the PHP-FPM `php.ini`:
 
    ```
    opcache.enable=1
@@ -200,9 +206,13 @@ the site comes back on the previous code.
 
 ### Demo data
 
+The simplest way, from scratch (deletes everything first, see the warning above):
+
 ```sh
-php artisan warepro:demo-data
+php artisan migrate:fresh --seed --seeder=DemoSeeder --force
 ```
+
+Or, to add it to a company that has accounts but no stock yet: `php artisan warepro:demo-data`.
 
 Fills the company with a month of believable activity: a Manila warehouse with 36 bins, 6 stores,
 3 suppliers, 23 Rudy Project SKUs with stock and costs, deliveries, store orders through delivery
@@ -218,8 +228,8 @@ and the audit log look like real use. Each account then has work waiting today:
 | requestor@warepro.com | a delivery to confirm, an order waiting for stock |
 | admin@warepro.com | everything, plus reports and settings |
 
-It needs the team accounts (step 3) and approval rules (step 4), and only runs on a company with no
-stock yet. Workflow emails are not sent while it runs.
+`warepro:demo-data` needs the team accounts and approval rules (step 3) and only runs on a company
+with no stock yet. Workflow emails are not sent while it runs.
 
 ### Going live: clear the demo data
 
