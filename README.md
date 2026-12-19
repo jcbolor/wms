@@ -60,7 +60,7 @@ Every stock change goes through `App\Support\Stock\StockPoster` into the append-
 an action with no active approval rule is refused.
 
 Handheld scanners work in keyboard mode: scan fields resolve pack barcodes, SKU codes and bin codes
-through `/api/scan`. Camera scanning on phones is not built yet.
+through `/api/scan`. On phones, the camera button in a scan field reads barcodes too (HTTPS only).
 
 ## Access and audit
 
@@ -80,17 +80,192 @@ through `/api/scan`. Camera scanning on phones is not built yet.
 App files are precached; API responses are never cached, so stock figures stay live.
 New versions are offered with a "Reload" prompt rather than applied mid-task.
 
-## Production
+## Production server
+
+Everything below runs on the server, from the app folder:
 
 ```sh
-composer install --no-dev --optimize-autoloader
-npm ci && npm run build
-php artisan migrate --force
-php artisan warepro:sync-permissions  # adds new permissions from the code catalog
-php artisan optimize        # caches config, routes, views and events
-php artisan horizon:terminate  # after deploy, so workers load the new code
+cd ~/htdocs/wms.bizlabitsolutions.com
 ```
 
-Server: enable OPcache (with `opcache.validate_timestamps=0` in production) and serve over HTTPS,
-which browsers require for service workers and camera scanning on anything but localhost.
+### Quick reference
+
+| When | Command |
+| --- | --- |
+| Every update after new code is pushed | `./deploy.sh` |
+| Create the company, roles and the five team accounts | `php artisan db:seed --force` |
+| Fill the company with demo data for a client demo | `php artisan warepro:demo-data` |
+| Clear everything before real use (or to redo the demo) | `php artisan warepro:reset-data` |
+| Add or reset an administrator | `php artisan warepro:create-admin` |
+| Check that stock figures add up | `php artisan warepro:verify-ledger` |
+| Rebuild stock figures if the check reports drift | `php artisan warepro:rebuild-balances` |
+| See the app's settings at a glance | `php artisan about` |
+
+### Every update
+
+```sh
+./deploy.sh
+```
+
+It shows a short maintenance page, pulls the code, installs packages, builds the screens, applies
+database changes, caches settings and restarts the background workers. If a step fails, it stops and
+the site comes back on the previous code.
+
+### First-time setup (once)
+
+1. **Settings file.** Copy `.env.example` to `.env` and set at least:
+
+   ```
+   APP_ENV=production
+   APP_DEBUG=false
+   APP_URL=https://wms.bizlabitsolutions.com
+   DB_DATABASE=...
+   DB_USERNAME=...
+   DB_PASSWORD=...
+   SCHEDULE_TIMEZONE=Asia/Manila
+   ```
+
+   Then run `php artisan key:generate` (first time only: it signs people out if run again).
+   Leave `SANCTUM_STATEFUL_DOMAINS` unset, or sign-in fails with "Unauthenticated."
+   `SCHEDULE_TIMEZONE` makes the nightly tasks run at night Manila time instead of UTC.
+
+2. **Install:** `./deploy.sh`
+
+3. **Accounts:** `php artisan db:seed --force` creates the company, its roles and five team accounts,
+   each with the password `password`. Change them before real use (each person can, under their name
+   at the top right → Change password).
+
+   | Account | Role |
+   | --- | --- |
+   | admin@warepro.com | Administrator |
+   | manager@warepro.com | Warehouse Manager |
+   | leader@warepro.com | Team Leader |
+   | staff@warepro.com | Warehouse Staff |
+   | requestor@warepro.com | Requestor |
+
+   Running it again is safe: existing accounts keep their passwords.
+
+4. **Approval rules:** sign in as admin@warepro.com → Approval rules → **Create starter rules**, and
+   choose who approves (usually Warehouse Manager). Without a rule, an action is refused.
+
+5. **Scheduled tasks.** Add this line to the site user's crontab (`crontab -e`). It runs the nightly
+   ledger check (02:15) and the 15-minute overdue-approval reminders:
+
+   ```
+   * * * * * cd ~/htdocs/wms.bizlabitsolutions.com && php artisan schedule:run >> /dev/null 2>&1
+   ```
+
+6. **Background worker (Horizon).** Emails are sent by Horizon, so keep it running with Supervisor.
+   Create `/etc/supervisor/conf.d/warepro-horizon.conf`:
+
+   ```
+   [program:warepro-horizon]
+   command=php /home/bizlabitsolutions-wms/htdocs/wms.bizlabitsolutions.com/artisan horizon
+   user=bizlabitsolutions-wms
+   autostart=true
+   autorestart=true
+   stopwaitsecs=3600
+   stdout_logfile=/home/bizlabitsolutions-wms/htdocs/wms.bizlabitsolutions.com/storage/logs/horizon.log
+   ```
+
+   (Adjust the two paths and the user if the site lives elsewhere.) Then
+   `sudo supervisorctl reread && sudo supervisorctl update`. Check it with `php artisan horizon:status`.
+
+7. **Speed (server admin, once).** PHP OPcache, in the PHP-FPM `php.ini`:
+
+   ```
+   opcache.enable=1
+   opcache.memory_consumption=256
+   opcache.interned_strings_buffer=32
+   opcache.max_accelerated_files=20000
+   opcache.validate_timestamps=0
+   ```
+
+   With `validate_timestamps=0`, reload PHP-FPM after each deploy (`sudo systemctl reload php8.4-fpm`).
+   In the Nginx `server { }` block:
+
+   ```
+   gzip on;
+   gzip_types text/css application/javascript application/json image/svg+xml application/manifest+json;
+
+   location /build/assets/ {
+       expires 1y;
+       add_header Cache-Control "public, immutable";
+   }
+   ```
+
+   and inside `location ~ \.php$`: `fastcgi_read_timeout 120s;` (large Excel exports take up to two minutes).
+   Do not add long caching for `/sw.js` or `/manifest.webmanifest`. HTTPS is required for the installable
+   app and for camera scanning.
+
+### Demo data
+
+```sh
+php artisan warepro:demo-data
+```
+
+Fills the company with a month of believable activity: a Manila warehouse with 36 bins, 6 stores,
+3 suppliers, 23 Rudy Project SKUs with stock and costs, deliveries, store orders through delivery
+(one short delivery settled and resent), transfers, an adjustment, a cycle count and a return. It is
+built through the app's own screens' logic, signed in as the team accounts, so reports, dashboards
+and the audit log look like real use. Each account then has work waiting today:
+
+| Sign in as | Waiting for them |
+| --- | --- |
+| manager@warepro.com | approvals: a store order, a damage adjustment, a transfer, a return |
+| leader@warepro.com | a delivery to recount, a box to verify, a cycle count |
+| staff@warepro.com | a delivery to count, stock on the dock to put away, an order to pick, a cycle count |
+| requestor@warepro.com | a delivery to confirm, an order waiting for stock |
+| admin@warepro.com | everything, plus reports and settings |
+
+It needs the team accounts (step 3) and approval rules (step 4), and only runs on a company with no
+stock yet. Workflow emails are not sent while it runs.
+
+### Going live: clear the demo data
+
+```sh
+php artisan warepro:reset-data
+```
+
+Permanently deletes the company's stock, documents, products, warehouses, bins, stores and
+suppliers, so real work starts on a clean slate. It asks you to type the company code (88PB) first.
+Accounts, roles, approval rules, settings and the audit log are kept, and document numbers start
+again at 1 (with the prefixes set in Settings). To keep products, warehouses, bins, stores and suppliers and clear only stock and
+documents, add `--keep-master-data`.
+
+Then load the real master data under Master data → Import (SKUs, bins, opening balances).
+To redo a demo: `warepro:reset-data`, then `warepro:demo-data`.
+
+The stock ledger normally refuses deletes; this command lifts that lock only while it deletes and
+always puts it back, then runs the ledger check.
+
+### Email (Brevo)
+
+Until mail is set up, emails are only written to `storage/logs/laravel.log`. To send through Brevo's
+SMTP relay, set in `.env` (the sender must be verified in Brevo):
+
+```
+MAIL_MAILER=smtp
+MAIL_HOST=smtp-relay.brevo.com
+MAIL_PORT=587
+MAIL_USERNAME=your-brevo-smtp-login
+MAIL_PASSWORD=your-brevo-smtp-key
+MAIL_FROM_ADDRESS=wms@bizlabitsolutions.com
+MAIL_FROM_NAME=WarePro
+```
+
+then `php artisan config:cache && php artisan horizon:terminate`. Emails go to approvers when
+something waits for them, to requesters when their request is decided or dispatched, to the
+escalation role when an approval is overdue, and to settings managers if the nightly ledger check
+fails. A company can turn workflow emails off under Settings.
+
+### Accounts and checks
+
+- `php artisan warepro:create-admin` adds an administrator, or resets one's password. The password is
+  typed at the prompt.
+- `php artisan warepro:verify-ledger` checks every stock movement balances and every stock figure
+  matches the ledger. If it reports drift, `php artisan warepro:rebuild-balances` recalculates the figures.
+- Errors are logged in `storage/logs/laravel.log`. `php artisan horizon:status` shows whether the
+  background worker runs; `php artisan queue:failed` lists emails that failed to send.
+
 `Model::shouldBeStrict()` (lazy-loading and attribute checks) is on everywhere except production.
