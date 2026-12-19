@@ -9,7 +9,7 @@ use Illuminate\Database\Seeder;
 /**
  * Everything DatabaseSeeder sets up, plus a month of demo activity for client demos:
  *
- *     php artisan migrate:fresh --seed --seeder=DemoSeeder --force
+ *     php artisan db:seed --class=DemoSeeder --force
  *
  * Kept apart from DatabaseSeeder so seeding a live company never fills it with demo data.
  */

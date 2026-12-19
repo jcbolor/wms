@@ -93,19 +93,19 @@ cd ~/htdocs/wms.bizlabitsolutions.com
 | When | Command |
 | --- | --- |
 | Every update after new code is pushed | `./deploy.sh` |
-| **Demo:** wipe the database and build it with accounts, approval rules and demo data | `php artisan migrate:fresh --seed --seeder=DemoSeeder --force` |
-| **Before go-live only:** wipe the database and build it with accounts and approval rules, no demo | `php artisan migrate:fresh --seed --force` |
-| Add missing accounts and approval rules, changing nothing else | `php artisan db:seed --force` |
-| Add demo data to a company with no stock | `php artisan warepro:demo-data` |
-| Clear everything before real use (or to redo the demo) | `php artisan warepro:reset-data` |
+| Create the accounts and approval rules (safe to run again) | `php artisan db:seed --force` |
+| **Demo:** accounts, approval rules and demo data in one go | `php artisan db:seed --class=DemoSeeder --force` |
+| Clear all stock and data (before go-live, or to redo the demo) | `php artisan warepro:reset-data` |
 | Add or reset an administrator | `php artisan warepro:create-admin` |
 | Check that stock figures add up | `php artisan warepro:verify-ledger` |
 | Rebuild stock figures if the check reports drift | `php artisan warepro:rebuild-balances` |
 | See the app's settings at a glance | `php artisan about` |
 
-`migrate:fresh` deletes **everything**, including the audit log and any changed passwords.
-Use it only while demoing. Once real work has started, never run it: use `warepro:reset-data`,
-which keeps accounts, roles, approval rules, settings and the audit log.
+To redo the demo: `php artisan warepro:reset-data`, then `php artisan db:seed --class=DemoSeeder --force`.
+
+On production the app refuses `migrate:fresh`, `migrate:refresh`, `migrate:reset`,
+`migrate:rollback` and `db:wipe` on purpose, so the live database can't be wiped by accident.
+Use `warepro:reset-data` instead: it keeps accounts, roles, approval rules, settings and the audit log.
 
 ### Every update
 
@@ -140,9 +140,9 @@ the site comes back on the previous code.
 3. **Accounts and approval rules:** `php artisan db:seed --force` creates the company, its roles, five
    team accounts (each with the password `password`) and a starter approval rule for every action
    (Warehouse Manager approves; change them on the Approval rules page). For a demo, use
-   `php artisan migrate:fresh --seed --seeder=DemoSeeder --force` instead: the same, plus demo data.
-   Change the passwords before real use. Change them before real use (each person can, under their name
-   at the top right → Change password).
+   `php artisan db:seed --class=DemoSeeder --force` instead: the same, plus demo data.
+   Change the passwords before real use (each person can, under their name at the top right →
+   Change password).
 
    | Account | Role |
    | --- | --- |
@@ -206,13 +206,13 @@ the site comes back on the previous code.
 
 ### Demo data
 
-The simplest way, from scratch (deletes everything first, see the warning above):
-
 ```sh
-php artisan migrate:fresh --seed --seeder=DemoSeeder --force
+php artisan db:seed --class=DemoSeeder --force
 ```
 
-Or, to add it to a company that has accounts but no stock yet: `php artisan warepro:demo-data`.
+This creates any missing accounts and approval rules, then the demo data. It only adds demo data to a
+company with no stock yet, so if there is any, run `php artisan warepro:reset-data` first. If the
+accounts and rules already exist, `php artisan warepro:demo-data` adds just the demo data.
 
 Fills the company with a month of believable activity: a Manila warehouse with 36 bins, 6 stores,
 3 suppliers, 23 Rudy Project SKUs with stock and costs, deliveries, store orders through delivery
