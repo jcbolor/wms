@@ -50,16 +50,37 @@ const busy = ref(false);
 let checking = null;
 
 /**
- * The app's background worker, which receives pushes. It can fail to load (for example when
- * the web server does not pass /sw.js to the app), so this gives up instead of waiting forever.
+ * Steps of turning on that a phone can leave unanswered forever; each gives up with a reason instead.
  */
-async function readyWorker() {
-    const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error(
-        "WarePro's background service is not running on this device. Close and reopen WarePro, then try again. "
-        + 'If it keeps happening, the server is not serving /sw.js (see "Phone and desktop notifications" in the README).',
-    )), 10000));
+function within(promise, seconds, reason) {
+    return Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error(reason)), seconds * 1000))]);
+}
 
-    return Promise.race([navigator.serviceWorker.ready, timeout]);
+/** The app's background worker, which receives pushes. */
+function readyWorker() {
+    return within(navigator.serviceWorker.ready, 10,
+        "WarePro's background service is not running on this device. Close and reopen WarePro, then try again.");
+}
+
+/**
+ * The browser's own question. Chrome on Android sometimes asks "quietly" (a bell in the address
+ * bar), which an installed app has nowhere to show, so it would never be answered.
+ */
+function askPermission() {
+    if (Notification.permission !== 'default') {
+        return Promise.resolve(Notification.permission);
+    }
+
+    return within(Notification.requestPermission(), 30,
+        'The phone did not show or answer the notification question. Allow notifications for WarePro in the phone\'s settings '
+        + '(long-press the WarePro icon → App info → Notifications), or open WarePro in Chrome and allow them there, then try again.');
+}
+
+/** Registering with the phone's push service (Google's for Chrome on Android, Apple's on iPhone). */
+function registerDevice(registration, key) {
+    return within(registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) }), 20,
+        "Could not register with the phone's push service. On Android this needs Google Play services to be installed, "
+        + 'switched on and up to date; some phones (for example Huawei) cannot receive web push.');
 }
 
 /** The server's key arrives as base64url; the browser wants raw bytes. */
@@ -107,13 +128,12 @@ export function usePushNotifications() {
     async function turnOn() {
         busy.value = true;
         try {
-            permission.value = await Notification.requestPermission();
+            permission.value = await askPermission();
             if (permission.value !== 'granted') {
                 return false;
             }
             const registration = await readyWorker();
-            const subscription = (await registration.pushManager.getSubscription())
-                ?? await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey.value) });
+            const subscription = (await registration.pushManager.getSubscription()) ?? await registerDevice(registration, publicKey.value);
             const json = subscription.toJSON();
             await http.post('/api/push/subscriptions', {
                 endpoint: json.endpoint,

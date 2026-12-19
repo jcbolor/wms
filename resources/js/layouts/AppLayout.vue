@@ -170,8 +170,8 @@ async function signOut() {
                         <v-list-item
                             v-if="pushAvailable"
                             :prepend-icon="pushOn ? mdiBellOffOutline : mdiBellRingOutline"
-                            :title="pushOn ? 'Turn off notifications' : 'Turn on notifications'"
-                            :subtitle="pushOn ? 'On for this device' : 'Get alerts on this device'"
+                            :title="pushBusy ? 'Turning on…' : pushOn ? 'Turn off notifications' : 'Turn on notifications'"
+                            :subtitle="pushBusy ? 'Answer the phone\'s question if it asks' : pushOn ? 'On for this device' : 'Get alerts on this device'"
                             :disabled="pushBusy"
                             @click="togglePush"
                         />
