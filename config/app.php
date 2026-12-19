@@ -67,9 +67,9 @@ return [
 
     'timezone' => 'UTC',
 
-    // The clock the scheduled tasks (backups, the ledger check) follow, e.g. "Asia/Manila",
+    // The clock the scheduled tasks (the ledger check, approval reminders) follow, e.g. "Asia/Manila",
     // so "nightly" means night where the warehouse is. Unset, they follow UTC.
-    'schedule_timezone' => env('SCHEDULE_TIMEZONE'),
+    'schedule_timezone' => env('SCHEDULE_TIMEZONE', 'UTC'),
 
     /*
     |--------------------------------------------------------------------------

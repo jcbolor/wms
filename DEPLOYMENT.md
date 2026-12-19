@@ -81,39 +81,7 @@ The nightly ledger check (which emails each company's settings managers if it fa
 * * * * * cd /path/to/app && php artisan schedule:run >> /dev/null 2>&1
 ```
 
-### 5. Daily backups
-
-At 01:45 every night the scheduler dumps the database (compressed), keeps recent copies and
-removes old ones (7 days of every copy, then daily for 16 days, weekly for 8 weeks, monthly for
-4 months). At 08:10 it checks a backup from the last day exists.
-
-By default copies stay on this server in `storage/app/backups`, which does not survive losing
-the server. For a copy elsewhere, pick an S3-compatible store (Amazon S3, Backblaze B2,
-Cloudflare R2, DigitalOcean Spaces), install its driver once with
-`composer require league/flysystem-aws-s3-v3`, then in `.env`:
-
-```
-BACKUP_DISKS=backups,s3
-AWS_ACCESS_KEY_ID=...
-AWS_SECRET_ACCESS_KEY=...
-AWS_DEFAULT_REGION=...
-AWS_BUCKET=...
-AWS_ENDPOINT=...            # not needed for Amazon S3 itself
-BACKUP_ARCHIVE_PASSWORD=... # optional: encrypts each backup zip
-BACKUP_NOTIFY_EMAIL=it@bizlabitsolutions.com   # who hears about a failed or missing backup
-```
-
-Run one by hand to check: `php artisan backup:run --only-db`, then `php artisan backup:list`.
-
-To restore, unzip a backup and load the dump into an empty database:
-
-```
-unzip 2026-12-19-01-45-00.zip
-zcat db-dumps/mysql-warepro.sql.gz | mysql -u <user> -p <empty_database>
-php artisan warepro:verify-ledger
-```
-
-### 6. `.env` for production
+### 5. `.env` for production
 
 ```
 APP_ENV=production
@@ -126,7 +94,7 @@ SCHEDULE_TIMEZONE=Asia/Manila
 ```
 
 `SCHEDULE_TIMEZONE` makes the scheduled times above local time; without it they are UTC, so
-the 01:45 backup would run at 09:45 in Manila.
+the 02:15 ledger check would run at 10:15 in Manila.
 
 Emails (approval waiting, approved or rejected, stock dispatched, ledger check failed) are queued,
 so they go out only while Horizon runs. They need a mail account, for example Brevo's SMTP relay:
