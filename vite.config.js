@@ -3,6 +3,12 @@ import laravel from 'laravel-vite-plugin';
 import vue from '@vitejs/plugin-vue';
 import vuetify from 'vite-plugin-vuetify';
 import { VitePWA } from 'vite-plugin-pwa';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+
+// The push handler's address carries a hash of its content, so phones fetch it again whenever it
+// changes, even where the web server tells browsers to cache .js files for a year.
+const pushHandlerVersion = createHash('sha1').update(readFileSync('public/push-handler.js')).digest('hex').slice(0, 10);
 
 export default defineConfig({
     plugins: [
@@ -24,8 +30,9 @@ export default defineConfig({
             // Ask before updating, so a reload never interrupts someone mid-scan.
             registerType: 'prompt',
             injectRegister: false,
-            // The files are built into public/build, but Laravel serves sw.js and the
-            // manifest from the site root (see routes/web.php) so the worker controls every page.
+            // The files are built into public/build. `npm run build` copies sw.js to public/, so the web
+            // server serves it from the site root as a plain file and the worker controls every page;
+            // Laravel serves the manifest (see routes/web.php).
             base: '/',
             buildBase: '/',
             scope: '/',
@@ -49,7 +56,7 @@ export default defineConfig({
                 // One file, so nothing has to be fetched relative to the worker's URL.
                 inlineWorkboxRuntime: true,
                 // Push notifications: shown and opened by public/push-handler.js.
-                importScripts: ['/push-handler.js'],
+                importScripts: [`/push-handler.js?v=${pushHandlerVersion}`],
                 globPatterns: ['**/*.{js,css,woff2,svg}'],
                 // Precache entries are built relative to public/build; prefix them so they resolve from /.
                 modifyURLPrefix: { '': '/build/' },

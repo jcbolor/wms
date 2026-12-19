@@ -3,7 +3,7 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "build": "vite build",
+        "build": "vite build && node --input-type=module -e \"import { copyFileSync } from 'node:fs'; copyFileSync('public/build/sw.js', 'public/sw.js');\"",
         "dev": "vite"
     },
     "devDependencies": {

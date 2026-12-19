@@ -12,18 +12,18 @@ Route::middleware(['guest', 'throttle:6,1'])->group(function () {
     Route::post('/reset-password', [PasswordResetController::class, 'reset'])->name('password.update');
 });
 
-// The PWA service worker and manifest are built into public/build but must be
-// served from the site root, so the worker's scope covers every page.
+// The PWA manifest is built into public/build but is linked from the site root.
+// (The service worker, public/sw.js, is a plain file: `npm run build` copies it there.)
 Route::get('/{file}', function (string $file) {
     $path = public_path('build/'.$file);
 
     abort_unless(is_file($path), 404);
 
     return response()->file($path, [
-        'Content-Type' => $file === 'sw.js' ? 'application/javascript' : 'application/manifest+json',
+        'Content-Type' => 'application/manifest+json',
         'Cache-Control' => 'no-cache',
     ]);
-})->whereIn('file', ['sw.js', 'manifest.webmanifest']);
+})->whereIn('file', ['manifest.webmanifest']);
 
 // Every other page is handled by the Vue app.
 Route::view('/{any?}', 'app')->where('any', '^(?!api/|build/|sanctum/|horizon(/|$)|up$).*$');
