@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { mdiEmailOutline, mdiEye, mdiEyeOff, mdiLockOutline } from '@mdi/js';
 import GuestShell from '../components/auth/GuestShell.vue';
 import { useAuthStore } from '../stores/auth';
+import { offerPushAfterSignIn } from '../composables/usePushNotifications';
 import { errorMessage, validationErrors } from '../lib/errors';
 
 const auth = useAuthStore();
@@ -23,6 +24,7 @@ async function submit() {
 
     try {
         await auth.signIn(form);
+        offerPushAfterSignIn();
         await router.replace(route.query.redirect ?? { name: 'dashboard' });
     } catch (error) {
         errors.value = validationErrors(error);

@@ -1,5 +1,6 @@
 <script setup>
 import { mdiCheckDecagramOutline, mdiHistory, mdiPackageVariantClosed, mdiWarehouse } from '@mdi/js';
+import InstallAppButton from '../pwa/InstallAppButton.vue';
 
 /**
  * The signed-out screens: the brand panel on wide screens, the form beside it.
@@ -18,7 +19,8 @@ const highlights = [
 
 <template>
     <v-main class="bg-surface">
-        <v-row no-gutters class="fill-height" style="min-height: 100vh">
+        <!-- dvh: the visible height, which shrinks while a phone's address bar shows; vh is the fallback. -->
+        <v-row no-gutters class="fill-height" style="min-height: 100vh; min-height: 100dvh">
             <v-col cols="12" md="6" lg="5" class="d-none d-md-flex bg-brand pa-12 flex-column">
                 <div class="d-flex align-center ga-3">
                     <v-avatar color="highlight" rounded="lg" size="44">
@@ -58,6 +60,8 @@ const highlights = [
                     <p v-if="subtitle" class="text-body-medium text-medium-emphasis mt-1 mb-8">{{ subtitle }}</p>
 
                     <slot />
+
+                    <InstallAppButton class="mt-8" />
                 </div>
             </v-col>
         </v-row>

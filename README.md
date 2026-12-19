@@ -263,8 +263,10 @@ The first command writes `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` into `.env`.
 new keys disconnect every device that already turned notifications on. Back up those two lines with
 the rest of `.env`. Pushes are sent by Horizon (step 5), like emails.
 
-Then each person, on each phone or computer: their name at the top right → **Turn on notifications**,
-and allow it when the browser asks. On iPhone and iPad, first install WarePro to the home screen
+WarePro offers notifications right after each sign-in, and the first time the installed app is
+opened; "Turn on" then shows the browser's own question. People can also switch them on or off any
+time: their name at the top right → **Turn on notifications**.
+The sign-in screen has an **Install WarePro on this device** button where installing is possible. On iPhone and iPad, first install WarePro to the home screen
 (Safari → Share → Add to Home Screen, iOS 16.4 or newer), then turn it on from the installed app.
 Signing out turns notifications off on that device.
 

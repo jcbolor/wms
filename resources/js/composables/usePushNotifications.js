@@ -12,11 +12,36 @@ const isIos = /iphone|ipad|ipod/i.test(window.navigator.userAgent)
     || (window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1);
 const installed = window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
 
+const JUST_SIGNED_IN = 'warepro.push.justSignedIn';
+const OFFERED_IN_APP = 'warepro.push.offeredInInstalledApp';
+
+/** Browser storage can be unavailable (private windows); the offer is then simply skipped or repeated. */
+function remember(storage, key, value) {
+    try {
+        value === null ? storage.removeItem(key) : storage.setItem(key, value);
+    } catch {
+        // Not important enough to fail over.
+    }
+}
+
+function recall(storage, key) {
+    try {
+        return storage.getItem(key);
+    } catch {
+        return null;
+    }
+}
+
+/** Called by the sign-in screen, so the next screen offers notifications once. */
+export function offerPushAfterSignIn() {
+    remember(sessionStorage, JUST_SIGNED_IN, '1');
+}
+
 const publicKey = ref(null);
 const subscribed = ref(false);
 const permission = ref(supported ? Notification.permission : 'unsupported');
 const busy = ref(false);
-let checked = false;
+let checking = null;
 
 /** The server's key arrives as base64url; the browser wants raw bytes. */
 function keyBytes(base64) {
@@ -38,17 +63,22 @@ export function usePushNotifications() {
     const needsInstall = computed(() => isIos && !installed);
     const blocked = computed(() => permission.value === 'denied');
 
-    async function check() {
-        if (checked || !supported) {
-            return;
+    /** Looks up the server's key and this device's state once; later callers wait for the same answer. */
+    function check() {
+        if (!supported) {
+            return Promise.resolve();
         }
-        checked = true;
-        try {
-            publicKey.value = (await http.get('/api/push/key')).data.data.public_key ?? null;
-            subscribed.value = (await currentSubscription()) !== null;
-        } catch {
-            publicKey.value = null;
-        }
+        checking ??= (async () => {
+            permission.value = Notification.permission;
+            try {
+                publicKey.value = (await http.get('/api/push/key')).data.data.public_key ?? null;
+                subscribed.value = (await currentSubscription()) !== null;
+            } catch {
+                publicKey.value = null;
+            }
+        })();
+
+        return checking;
     }
 
     async function turnOn() {
@@ -101,5 +131,25 @@ export function usePushNotifications() {
         }
     }
 
-    return { available, needsInstall, blocked, subscribed, busy, check, turnOn, turnOff, forgetDevice };
+    /**
+     * Whether to offer notifications now: right after signing in, or the first time the
+     * installed app is opened on this device, and only where they can be turned on.
+     */
+    async function shouldOffer() {
+        await check();
+        const justSignedIn = recall(sessionStorage, JUST_SIGNED_IN) === '1';
+        const firstInstalledOpen = installed && recall(localStorage, OFFERED_IN_APP) === null;
+        remember(sessionStorage, JUST_SIGNED_IN, null);
+
+        if (!available.value || subscribed.value || blocked.value || needsInstall.value || !(justSignedIn || firstInstalledOpen)) {
+            return false;
+        }
+        if (installed) {
+            remember(localStorage, OFFERED_IN_APP, '1');
+        }
+
+        return true;
+    }
+
+    return { available, needsInstall, blocked, subscribed, busy, check, shouldOffer, turnOn, turnOff, forgetDevice };
 }

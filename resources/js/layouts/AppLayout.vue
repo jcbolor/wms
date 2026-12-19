@@ -3,12 +3,14 @@ import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useDisplay } from 'vuetify';
 import {
-    mdiBellOffOutline, mdiBellRingOutline, mdiChevronDoubleLeft, mdiChevronDoubleRight, mdiChevronDown, mdiExportVariant, mdiLockReset, mdiLogout, mdiMonitorArrowDown, mdiMagnify, mdiWarehouse, mdiWeatherNight, mdiWhiteBalanceSunny,
+    mdiBellOffOutline, mdiBellRingOutline, mdiChevronDoubleLeft, mdiChevronDoubleRight, mdiChevronDown, mdiLockReset, mdiLogout, mdiMonitorArrowDown, mdiMagnify, mdiWarehouse, mdiWeatherNight, mdiWhiteBalanceSunny,
 } from '@mdi/js';
 import GlobalSearch from '../components/topbar/GlobalSearch.vue';
 import NotificationsMenu from '../components/topbar/NotificationsMenu.vue';
 import CalendarMenu from '../components/topbar/CalendarMenu.vue';
 import ChangePasswordDialog from '../components/auth/ChangePasswordDialog.vue';
+import IosInstallSteps from '../components/pwa/IosInstallSteps.vue';
+import PushPrompt from '../components/pwa/PushPrompt.vue';
 import { useAuthStore } from '../stores/auth';
 import { useInboxStore } from '../stores/inbox';
 import { useThemeMode } from '../composables/useThemeMode';
@@ -187,22 +189,8 @@ async function signOut() {
 
     <ChangePasswordDialog v-model="passwordOpen" />
 
-    <v-dialog v-model="iosStepsOpen" max-width="420">
-        <v-card rounded="lg">
-            <v-card-item>
-                <v-card-title class="text-title-large font-weight-bold text-primary">Install on iPhone or iPad</v-card-title>
-                <v-card-subtitle>Safari installs apps from its Share menu.</v-card-subtitle>
-            </v-card-item>
-            <v-card-text>
-                <ol class="pl-5 text-body-large" style="line-height: 2">
-                    <li>Tap the <strong>Share</strong> button <v-icon :icon="mdiExportVariant" size="18" /> in Safari.</li>
-                    <li>Choose <strong>Add to Home Screen</strong>.</li>
-                    <li>Tap <strong>Add</strong>. WarePro appears on your home screen.</li>
-                </ol>
-            </v-card-text>
-            <v-card-actions class="px-4 pb-4"><v-spacer /><v-btn color="primary" variant="flat" @click="iosStepsOpen = false">Got it</v-btn></v-card-actions>
-        </v-card>
-    </v-dialog>
+    <IosInstallSteps v-model="iosStepsOpen" />
+    <PushPrompt />
 
     <v-dialog v-model="searchOpen" fullscreen transition="dialog-bottom-transition">
         <v-card>
