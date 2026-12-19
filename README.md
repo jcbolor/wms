@@ -155,28 +155,33 @@ the site comes back on the previous code.
 
    Running it again is safe: existing accounts keep their passwords and existing rules are not changed.
 
-4. **Scheduled tasks.** Add this line to the site user's crontab (`crontab -e`). It runs the nightly
-   ledger check (02:15) and the 15-minute overdue-approval reminders:
+4. **Scheduled tasks.** In CloudPanel: the site → **Cron Jobs** → **Add Cron Job**, schedule
+   `* * * * *` (every minute), command:
 
    ```
-   * * * * * cd ~/htdocs/wms.bizlabitsolutions.com && php artisan schedule:run >> /dev/null 2>&1
+   cd /home/bizlabitsolutions-wms/htdocs/wms.bizlabitsolutions.com && /usr/bin/php8.4 artisan schedule:run >> /dev/null 2>&1
    ```
 
-5. **Background worker (Horizon).** Emails are sent by Horizon, so keep it running with Supervisor.
-   Create `/etc/supervisor/conf.d/warepro-horizon.conf`:
+   It runs the nightly ledger check (02:15) and the 15-minute overdue-approval reminders. Keep it at
+   every minute: the scheduler decides itself what is due.
+
+5. **Background worker (Horizon).** Emails and phone notifications are sent by Horizon. Add a second
+   cron job, also `* * * * *`:
 
    ```
-   [program:warepro-horizon]
-   command=php /home/bizlabitsolutions-wms/htdocs/wms.bizlabitsolutions.com/artisan horizon
-   user=bizlabitsolutions-wms
-   autostart=true
-   autorestart=true
-   stopwaitsecs=3600
-   stdout_logfile=/home/bizlabitsolutions-wms/htdocs/wms.bizlabitsolutions.com/storage/logs/horizon.log
+   cd /home/bizlabitsolutions-wms/htdocs/wms.bizlabitsolutions.com && flock -n storage/framework/horizon.lock /usr/bin/php8.4 artisan horizon >> storage/logs/horizon.log 2>&1
    ```
 
-   (Adjust the two paths and the user if the site lives elsewhere.) Then
-   `sudo supervisorctl reread && sudo supervisorctl update`. Check it with `php artisan horizon:status`.
+   Every minute it starts Horizon if it is not running; `flock` makes sure there is never a second copy.
+   So Horizon comes back by itself after a crash, a server reboot, or `./deploy.sh` (which restarts it
+   to load new code). No sudo needed. A minute after saving, check it:
+
+   ```sh
+   php artisan horizon:status   # should say: Horizon is running
+   ```
+
+   Both commands must start with `cd`, with `/usr/bin/php8.4` right before `artisan`. If Horizon stays
+   inactive, `tail -20 storage/logs/horizon.log` shows why.
 
 6. **Speed (server admin, once).** PHP OPcache, in the PHP-FPM `php.ini`:
 
