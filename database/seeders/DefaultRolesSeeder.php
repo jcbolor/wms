@@ -33,6 +33,7 @@ class DefaultRolesSeeder extends Seeder
                 PermissionKey::StockView, PermissionKey::CostsView, PermissionKey::ReportsView, PermissionKey::ReportsExport,
                 PermissionKey::TransfersRequest, PermissionKey::AdjustmentsRequest, PermissionKey::CountsManage,
                 PermissionKey::StockRequestsView, PermissionKey::ApprovalsView,
+                PermissionKey::AlertsStock, PermissionKey::AlertsMovements,
             ],
         ],
         'team_leader' => [

@@ -14,7 +14,7 @@ const open = defineModel({ type: Boolean });
 const emit = defineEmits(['saved']);
 
 const { form, errors, open: formOpen, saving, edit, submit } = useForm({
-    code: '', color: '', size: '', base_uom_id: null, track_lot: false, track_expiry: false, is_active: true, units: [],
+    code: '', color: '', size: '', base_uom_id: null, track_lot: false, track_expiry: false, min_quantity: null, is_active: true, units: [],
 });
 
 watch(open, (isOpen) => {
@@ -75,6 +75,17 @@ async function save() {
             <v-col cols="12" sm="6" class="d-flex align-center ga-4">
                 <v-switch v-model="form.track_lot" label="Track lots" hide-details density="compact" />
                 <v-switch v-model="form.track_expiry" label="Track expiry" hide-details density="compact" />
+            </v-col>
+            <v-col cols="12" sm="6">
+                <v-text-field
+                    v-model="form.min_quantity"
+                    label="Low-stock alert below (optional)"
+                    type="number"
+                    min="0"
+                    hint="In base units, per warehouse. Empty: no alert."
+                    persistent-hint
+                    :error-messages="errors.min_quantity"
+                />
             </v-col>
         </v-row>
 

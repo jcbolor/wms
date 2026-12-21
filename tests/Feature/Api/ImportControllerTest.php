@@ -85,3 +85,18 @@ it('requires a description for every product row', function () {
         ->assertJsonPath('data.errors.0.row', 2)
         ->assertJsonPath('data.errors.0.messages.0', 'The description field is required.');
 });
+
+it('sets the low-stock minimum from the file, and keeps it when an older template has no such column', function () {
+    $this->actingAs($this->importer)->post('/api/imports/skus', ['file' => skuSheet([
+        ['P1', 'Sunglasses', 'Sport sunglasses', 'Brand', 'Eyewear', 'S1', 'Black', '', 'PC', '', '', '', '', 10],
+    ]), 'commit' => true], ['Accept' => 'application/json'])->assertOk()->assertJsonPath('data.committed', true);
+
+    $oldTemplate = array_slice((new SkuImport)->headings(), 0, -1);
+    $file = UploadedFile::fake()->createWithContent('skus.xlsx', Excel::raw(new ArrayExport($oldTemplate, [
+        ['P1', 'Sunglasses', 'Sport sunglasses', 'Brand', 'Eyewear', 'S1', 'Black', 'L', 'PC', '', '', '', ''],
+    ]), ExcelType::XLSX));
+    $this->actingAs($this->importer)->post('/api/imports/skus', ['file' => $file, 'commit' => true], ['Accept' => 'application/json'])->assertOk();
+
+    $sku = asCustomer($this->importer->customer, fn () => Sku::query()->where('code', 'S1')->sole());
+    expect($sku->min_quantity)->toBe('10.0000')->and($sku->size)->toBe('L');
+});

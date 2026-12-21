@@ -164,8 +164,8 @@ the site comes back on the previous code.
    cd /home/bizlabitsolutions-wms/htdocs/wms.bizlabitsolutions.com && /usr/bin/php8.4 artisan schedule:run >> /dev/null 2>&1
    ```
 
-   It runs the nightly ledger check (02:15), the notification clean-up (03:10) and the 15-minute
-   overdue-approval reminders. Keep it at
+   It runs the nightly ledger check (02:15), the notification clean-up (03:10), the daily stock
+   summary (07:00) and the 15-minute overdue-approval reminders. Keep it at
    every minute: the scheduler decides itself what is due.
 
 5. **Background worker (Horizon).** Emails and phone notifications are sent by Horizon. Add a second
@@ -284,7 +284,19 @@ previous step:
 
 - approvals waiting, overdue, approved or rejected, stock on its way, ledger check failed;
 - floor work: a delivery to count or recount, stock on the dock to put away, a transfer to carry
-  out, a request to pick, pack or dispatch, a box to verify, a count or recount, a return to decide.
+  out, a request to pick, pack or dispatch, a box to verify, a count or recount, a return to decide;
+- stock alerts, to roles with **Get stock alerts** (Warehouse Manager and Administrator by default):
+  stock corrected (an adjustment or count variance posted, auto-approved ones included), **low stock**
+  (on-hand stock in a warehouse drops below the SKU's minimum: set "Low-stock alert below" on the SKU,
+  or the `min_quantity` column of the SKU import; told once when it crosses), and **"Yesterday in the
+  warehouse"** at 07:00;
+- **every stock movement** (receipt, put-away, transfer, pick, dispatch, correction, return), to roles
+  with **Get an alert for every stock movement** (Warehouse Manager and Administrator by default;
+  remove it from a role on the Roles screen if it is too much).
+
+The two alert permissions came with an update: on a server set up before it, run
+`php artisan db:seed --force` once to give the default roles their alert permissions (it changes no
+accounts, passwords or rules).
 
 Every alert is **pushed** to the person's devices and **kept on their Notifications page** (the bell
 → See all notifications), where unread ones are marked and tapping one opens it. Only an **overdue

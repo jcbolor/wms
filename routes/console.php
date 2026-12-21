@@ -12,6 +12,9 @@ Artisan::command('inspire', function () {
 // companies' settings managers are emailed when it fails.
 Schedule::command('warepro:verify-ledger --notify')->dailyAt('02:15')->onOneServer()->withoutOverlapping();
 
+// What moved yesterday, for the people who get stock alerts.
+Schedule::command('warepro:daily-stock-summary')->dailyAt('07:00')->onOneServer();
+
 // Notifications older than each company keeps them leave the Notifications page.
 Schedule::command('warepro:prune-notifications')->dailyAt('03:10')->onOneServer();
 

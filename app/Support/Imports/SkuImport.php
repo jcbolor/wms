@@ -29,7 +29,7 @@ class SkuImport implements ImportDefinition
 
     public function headings(): array
     {
-        return ['product_code', 'product_name', 'description', 'brand', 'category', 'sku_code', 'color', 'size', 'base_unit', 'base_barcode', 'pack_unit', 'pack_factor', 'pack_barcode'];
+        return ['product_code', 'product_name', 'description', 'brand', 'category', 'sku_code', 'color', 'size', 'base_unit', 'base_barcode', 'pack_unit', 'pack_factor', 'pack_barcode', 'min_quantity'];
     }
 
     public function rules(): array
@@ -48,6 +48,7 @@ class SkuImport implements ImportDefinition
             'pack_unit' => ['nullable', 'string', 'required_with:pack_factor'],
             'pack_factor' => ['nullable', 'numeric', 'gt:1', 'required_with:pack_unit'],
             'pack_barcode' => ['nullable', 'max:64'],
+            'min_quantity' => ['nullable', 'numeric', 'min:0'],
         ];
     }
 
@@ -93,7 +94,12 @@ class SkuImport implements ImportDefinition
                 'color' => $row['color'] ?? null,
                 'size' => isset($row['size']) ? (string) $row['size'] : null,
                 'base_uom_id' => $baseUnitId,
-            ])->save();
+            ]);
+            // Files made from an older template have no min_quantity column: keep what is set.
+            if (array_key_exists('min_quantity', $row)) {
+                $sku->min_quantity = filled($row['min_quantity']) ? $row['min_quantity'] : null;
+            }
+            $sku->save();
 
             $sku->units()->updateOrCreate(['uom_id' => $baseUnitId], ['factor' => 1, 'barcode' => filled($row['base_barcode'] ?? null) ? (string) $row['base_barcode'] : null]);
 

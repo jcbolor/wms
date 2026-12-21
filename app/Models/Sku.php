@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['code', 'color', 'size', 'base_uom_id', 'track_lot', 'track_expiry', 'is_active'])]
+#[Fillable(['code', 'color', 'size', 'base_uom_id', 'track_lot', 'track_expiry', 'min_quantity', 'is_active'])]
 class Sku extends Model
 {
     /** @use HasFactory<SkuFactory> */
@@ -33,6 +33,7 @@ class Sku extends Model
         return [
             'track_lot' => 'boolean',
             'track_expiry' => 'boolean',
+            'min_quantity' => 'decimal:4',
             'is_active' => 'boolean',
         ];
     }

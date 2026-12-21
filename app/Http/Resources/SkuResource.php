@@ -29,6 +29,7 @@ class SkuResource extends JsonResource
             'base_unit' => $this->whenLoaded('baseUnit', fn () => $this->baseUnit->code),
             'track_lot' => $this->track_lot,
             'track_expiry' => $this->track_expiry,
+            'min_quantity' => $this->min_quantity,
             'is_active' => $this->is_active,
             'units' => $this->whenLoaded('units', fn () => $this->units->map(fn ($unit) => [
                 'id' => $unit->id,

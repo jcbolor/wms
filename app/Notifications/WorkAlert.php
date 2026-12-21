@@ -8,8 +8,8 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
 
 /**
- * New floor work for the recipient (a delivery to count, a request to pick, a box to verify...),
- * pushed to their devices only: floor work is not emailed.
+ * A plain alert: new floor work (a delivery to count, a box to verify...) or stock news (a
+ * correction, low stock, a movement, the daily summary). Pushed and kept, never emailed.
  */
 class WorkAlert extends Notification implements ShouldQueue
 {

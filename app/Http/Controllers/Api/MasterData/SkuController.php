@@ -64,6 +64,7 @@ class SkuController extends Controller
             'base_uom_id' => ['required', 'integer', $customerUnit],
             'track_lot' => ['boolean'],
             'track_expiry' => ['boolean'],
+            'min_quantity' => ['nullable', 'numeric', 'min:0', 'decimal:0,4'],
             'is_active' => ['boolean'],
             'units' => ['required', 'array', 'min:1', 'max:6'],
             'units.*.uom_id' => ['required', 'integer', 'distinct', $customerUnit],

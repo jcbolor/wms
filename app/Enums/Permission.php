@@ -49,6 +49,9 @@ enum Permission: string
     case ReportsView = 'reports.view';
     case ReportsExport = 'reports.export';
 
+    case AlertsStock = 'alerts.stock';
+    case AlertsMovements = 'alerts.movements';
+
     /**
      * The heading the permission is listed under when editing a role.
      */
@@ -65,6 +68,7 @@ enum Permission: string
             self::PackingVerify, self::DispatchPerform, self::DeliveriesConfirm => 'Outbound',
             self::ReturnsReceive => 'Returns',
             self::ApprovalsView => 'Approvals',
+            self::AlertsStock, self::AlertsMovements => 'Alerts',
         };
     }
 
@@ -106,6 +110,8 @@ enum Permission: string
             self::ApprovalsView => 'See the approvals inbox',
             self::ReportsView => 'View reports',
             self::ReportsExport => 'Export reports to Excel',
+            self::AlertsStock => 'Get stock alerts: corrections, low stock and the daily summary',
+            self::AlertsMovements => 'Get an alert for every stock movement',
         };
     }
 }
