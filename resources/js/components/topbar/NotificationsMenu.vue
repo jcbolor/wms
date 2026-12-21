@@ -2,7 +2,7 @@
 import { onBeforeUnmount } from 'vue';
 import { useRouter } from 'vue-router';
 import {
-    mdiAlertCircleOutline, mdiBellOutline, mdiCheckCircleOutline, mdiClipboardCheckOutline, mdiClipboardListOutline, mdiClockOutline,
+    mdiAlertCircleOutline, mdiBellOutline, mdiCheckCircleOutline, mdiClipboardCheckOutline, mdiClipboardListOutline, mdiClockOutline, mdiHistory,
     mdiInboxArrowDownOutline, mdiKeyboardReturn, mdiPackageVariantClosed, mdiStorefrontOutline, mdiSwapHorizontal, mdiTrayArrowDown,
     mdiTruckDeliveryOutline, mdiTruckFastOutline,
 } from '@mdi/js';
@@ -27,7 +27,16 @@ onBeforeUnmount(() => clearInterval(timer));
 <template>
     <v-menu location="bottom end" offset="8" :close-on-content-click="true">
         <template #activator="{ props }">
-            <v-badge :model-value="inbox.total > 0" :content="inbox.total > 99 ? '99+' : inbox.total" color="highlight" text-color="on-highlight" offset-x="4" offset-y="4">
+            <!-- A number for work waiting; just a dot when only unread notifications remain. -->
+            <v-badge
+                :model-value="inbox.total > 0 || inbox.unread > 0"
+                :content="inbox.total > 99 ? '99+' : inbox.total"
+                :dot="inbox.total === 0"
+                color="highlight"
+                text-color="on-highlight"
+                offset-x="4"
+                offset-y="4"
+            >
                 <v-btn v-bind="props" icon variant="text" rounded="circle" class="topbar-icon" :aria-label="`Notifications, ${inbox.total} waiting`">
                     <v-icon :icon="mdiBellOutline" />
                 </v-btn>
@@ -58,6 +67,11 @@ onBeforeUnmount(() => clearInterval(timer));
                     </v-list-item-subtitle>
                 </v-list-item>
             </v-list>
+            <v-divider />
+            <v-list-item class="mx-2 my-1" rounded="lg" :to="{ name: 'notifications' }" :prepend-icon="mdiHistory">
+                <v-list-item-title class="text-primary font-weight-medium">See all notifications</v-list-item-title>
+                <template #append><v-chip v-if="inbox.unread" size="small" color="highlight" variant="flat">{{ inbox.unread }} new</v-chip></template>
+            </v-list-item>
         </v-card>
     </v-menu>
 </template>

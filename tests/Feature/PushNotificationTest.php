@@ -41,15 +41,17 @@ it('refuses devices to someone signed out', function () {
     $this->postJson('/api/push/subscriptions', ['endpoint' => 'https://push.example.test/x'])->assertUnauthorized();
 });
 
-it('pushes to devices whether or not the company sends email, and sends nothing while paused', function () {
+it('keeps every alert, pushes it to devices, and emails only an overdue approval', function () {
     $withPhone = onPhone(userWithPermissions([], $this->customer));
     $withoutPhone = userWithPermissions([], $this->customer);
-    $alert = fn (bool $email) => new ApprovalWaiting('Bin transfer', 'TRF-000001 · 5 × SKU', 'Sam', 'Warehouse Manager', email: $email);
+    $alert = fn (bool $overdue, bool $email = true) => new ApprovalWaiting('Bin transfer', 'TRF-000001 · 5 × SKU', 'Sam', 'Warehouse Manager', overdue: $overdue, email: $email);
 
-    expect($alert(true)->via($withPhone))->toBe(['mail', WebPushChannel::class])
-        ->and($alert(false)->via($withPhone))->toBe([WebPushChannel::class])
-        ->and($alert(false)->via($withoutPhone))->toBe([])
-        ->and($alert(true)->toWebPush($withPhone, null)->toArray())->toMatchArray(['title' => 'Approval needed: bin transfer', 'data' => ['url' => url('/approvals')]]);
+    expect($alert(false)->via($withPhone))->toBe(['database', WebPushChannel::class])
+        ->and($alert(false)->via($withoutPhone))->toBe(['database'])
+        ->and($alert(true)->via($withPhone))->toBe(['database', 'mail', WebPushChannel::class])
+        ->and($alert(true, email: false)->via($withPhone))->toBe(['database', WebPushChannel::class])
+        ->and($alert(false)->toWebPush($withPhone, null)->toArray())->toMatchArray(['title' => 'Approval needed: bin transfer', 'data' => ['url' => url('/approvals')]])
+        ->and($alert(false)->toArray($withPhone))->toBe(['title' => 'Approval needed: bin transfer', 'body' => 'TRF-000001 · 5 × SKU · from Sam', 'path' => '/approvals']);
 
     config(['warepro.notifications_paused' => true]);
     expect($alert(true)->via($withPhone))->toBe([]);
@@ -65,8 +67,9 @@ it('alerts the people who count deliveries when one arrives, but not whoever cre
     $this->actingAs($creator);
     asCustomer($this->customer, fn () => Receipt::factory()->for($this->warehouse)->create(['status' => ReceiptStatus::Draft]));
 
-    Notification::assertSentTo($counter, WorkAlert::class, fn (WorkAlert $alert) => $alert->title === 'Delivery to count');
-    Notification::assertNotSentTo([$creator, $noPhone, $requestor], WorkAlert::class);
+    Notification::assertSentTo($counter, WorkAlert::class, fn (WorkAlert $alert, array $channels) => $alert->title === 'Delivery to count' && in_array(WebPushChannel::class, $channels, true));
+    Notification::assertSentTo($noPhone, WorkAlert::class, fn (WorkAlert $alert, array $channels) => $channels === ['database']);
+    Notification::assertNotSentTo([$creator, $requestor], WorkAlert::class);
 });
 
 it('asks someone other than the counter to recount a delivery', function () {

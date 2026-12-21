@@ -34,6 +34,7 @@ class SettingsController extends Controller
             'create_backorders' => ['required', 'boolean'],
             'duplicate_reference_days' => ['required', 'integer', 'min:0', 'max:365'],
             'email_notifications' => ['required', 'boolean'],
+            'notification_history_days' => ['required', 'integer', 'min:7', 'max:3650'],
             'document_prefixes' => ['array'],
             'document_prefixes.*' => ['required', 'string', 'max:10', 'alpha_dash'],
         ]);

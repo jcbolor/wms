@@ -12,9 +12,9 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Notification;
 
 /**
- * Tells the people an approval request is waiting for, and its requester once it is decided:
- * by email when the company has email notifications on, and by push on devices where the
- * person turned notifications on.
+ * Tells the people an approval request is waiting for, and its requester once it is decided.
+ * Every alert is pushed and kept on the Notifications page; only overdue steps are also emailed,
+ * when the company has email notifications on.
  */
 class ApprovalNotifier
 {
@@ -87,7 +87,6 @@ class ApprovalNotifier
             $lastDecision?->user?->name,
             $lastDecision?->comment,
             $this->pathTo($request),
-            $this->emailsOn($request),
         ));
     }
 

@@ -198,14 +198,26 @@ it('tells the requester about a rejection, and sends nothing for an automatic ap
     Notification::assertSentTo($this->requester, ApprovalDecided::class, fn ($mail) => ! $mail->approved && $mail->comment === 'Wrong bin');
 });
 
-it('sends no approval emails when the company turned them off', function () {
+it('emails nobody about approvals except an overdue step, and then only when the company sends email', function () {
     Notification::fake();
-    $this->customer->update(['settings' => ['email_notifications' => false]]);
+    $noMail = fn ($notification, array $channels) => ! in_array('mail', $channels, true);
 
     [, $request] = submitProbe('8');
+    Notification::assertSentTo($this->leader, ApprovalWaiting::class, $noMail);
     asCustomer($this->customer, fn () => $this->workflow->decide($request, $this->leader, false));
+    Notification::assertSentTo($this->requester, ApprovalDecided::class, $noMail);
 
-    Notification::assertNothingSent();
+    submitProbe('9');
+    $this->travel(61)->minutes();
+    $this->artisan('warepro:notify-overdue-approvals')->assertSuccessful();
+    Notification::assertSentTo($this->manager, ApprovalWaiting::class, fn ($notification, array $channels) => $notification->overdue && in_array('mail', $channels, true));
+
+    $this->customer->update(['settings' => ['email_notifications' => false]]);
+    submitProbe('10');
+    $this->travel(61)->minutes();
+    $this->artisan('warepro:notify-overdue-approvals')->assertSuccessful();
+    expect(Notification::sent($this->manager, ApprovalWaiting::class)->filter(fn ($notification) => $notification->overdue && $notification->summary === 'Move 10'))->toHaveCount(1)
+        ->and(Notification::sent($this->manager, ApprovalWaiting::class)->last()->via($this->manager))->not->toContain('mail');
 });
 
 it('emails the escalation role once when a step runs past its time limit', function () {

@@ -12,5 +12,8 @@ Artisan::command('inspire', function () {
 // companies' settings managers are emailed when it fails.
 Schedule::command('warepro:verify-ledger --notify')->dailyAt('02:15')->onOneServer()->withoutOverlapping();
 
+// Notifications older than each company keeps them leave the Notifications page.
+Schedule::command('warepro:prune-notifications')->dailyAt('03:10')->onOneServer();
+
 // Approval steps past their time limit are announced to their escalation role.
 Schedule::command('warepro:notify-overdue-approvals')->everyFifteenMinutes()->onOneServer()->withoutOverlapping();

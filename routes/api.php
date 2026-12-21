@@ -34,6 +34,7 @@ use App\Http\Controllers\Api\Settings\SupplierController;
 use App\Http\Controllers\Api\Settings\UnitController;
 use App\Http\Controllers\Api\SuggestionController;
 use App\Http\Controllers\Api\UserController;
+use App\Http\Controllers\Api\UserNotificationController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Resources\CurrentUserResource;
 use Illuminate\Http\Request;
@@ -185,6 +186,9 @@ Route::middleware(['auth:sanctum', 'customer'])->group(function () {
     // Top bar
     Route::get('/search', SearchController::class)->middleware('throttle:120,1')->name('search');
     Route::get('/notifications', NotificationController::class)->name('notifications');
+    Route::get('/my-notifications', [UserNotificationController::class, 'index'])->name('my-notifications.index');
+    Route::post('/my-notifications/read-all', [UserNotificationController::class, 'readAll'])->name('my-notifications.read-all');
+    Route::post('/my-notifications/{notification}/read', [UserNotificationController::class, 'read'])->name('my-notifications.read');
     Route::get('/push/key', [PushSubscriptionController::class, 'key'])->name('push.key');
     Route::post('/push/subscriptions', [PushSubscriptionController::class, 'store'])->name('push.subscribe');
     Route::delete('/push/subscriptions', [PushSubscriptionController::class, 'destroy'])->name('push.unsubscribe');

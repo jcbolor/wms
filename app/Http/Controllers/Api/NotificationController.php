@@ -19,6 +19,7 @@ class NotificationController extends Controller
         return response()->json(['data' => [
             'items' => $items,
             'total' => array_sum(array_column($items, 'count')),
+            'unread' => $request->user()->unreadNotifications()->count(),
         ]]);
     }
 }

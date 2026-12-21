@@ -21,6 +21,7 @@ it('saves settings and document prefixes, which new numbers then use', function 
         'create_backorders' => false,
         'duplicate_reference_days' => 14,
         'email_notifications' => false,
+        'notification_history_days' => 60,
         'document_prefixes' => ['receipt' => 'gr'],
     ])->assertOk()->assertJsonPath('data.allocation_strategy', 'fefo')->assertJsonPath('data.document_prefixes.receipt', 'GR');
 

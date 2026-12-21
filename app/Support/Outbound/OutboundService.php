@@ -325,7 +325,6 @@ class OutboundService
                     $dispatch->driver_name,
                     $dispatch->vehicle_plate,
                     $request->packages()->count(),
-                    (bool) $customer->setting('email_notifications'),
                 ));
             }
 

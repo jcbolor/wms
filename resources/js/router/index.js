@@ -35,6 +35,12 @@ const routes = [
                 meta: { title: 'Dashboard' },
             },
             {
+                path: 'notifications',
+                name: 'notifications',
+                component: () => import('../pages/NotificationsPage.vue'),
+                meta: { title: 'Notifications' },
+            },
+            {
                 path: 'inbound/receipts',
                 name: 'receipts',
                 component: () => import('../pages/inbound/ReceiptsPage.vue'),

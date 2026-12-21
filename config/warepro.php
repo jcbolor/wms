@@ -34,9 +34,12 @@ return [
         // asks "Same delivery?" before saving. 0 turns the question off.
         'duplicate_reference_days' => 30,
 
-        // Whether people are emailed when an approval waits for them, when their request is
-        // decided, and when their stock is dispatched.
+        // Whether the escalation role is emailed when an approval runs past its time limit. Every
+        // other alert is pushed and kept on the Notifications page, never emailed.
         'email_notifications' => true,
+
+        // How many days notifications stay on each person's Notifications page.
+        'notification_history_days' => 90,
     ],
 
     /*

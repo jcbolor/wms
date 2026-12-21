@@ -8,7 +8,6 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Str;
-use NotificationChannels\WebPush\WebPushMessage;
 
 /**
  * An approval step is waiting for the recipient, or has run past its time limit and is now
@@ -37,17 +36,17 @@ class ApprovalWaiting extends Notification implements ShouldQueue
      */
     public function via(object $notifiable): array
     {
-        return $this->channels($notifiable, $this->email);
+        return $this->channels($notifiable, email: $this->overdue && $this->email);
     }
 
-    public function toWebPush(object $notifiable, mixed $notification): WebPushMessage
+    protected function message(): array
     {
-        return $this->push(
-            ($this->overdue ? 'Overdue: ' : 'Approval needed: ').Str::lcfirst($this->actionLabel),
-            "{$this->summary} · from {$this->requesterName}",
-            '/approvals',
-            'approvals',
-        );
+        return [
+            'title' => ($this->overdue ? 'Overdue: ' : 'Approval needed: ').Str::lcfirst($this->actionLabel),
+            'body' => "{$this->summary} · from {$this->requesterName}",
+            'path' => '/approvals',
+            'tag' => 'approvals',
+        ];
     }
 
     public function toMail(object $notifiable): MailMessage

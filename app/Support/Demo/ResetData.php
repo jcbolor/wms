@@ -3,6 +3,7 @@
 namespace App\Support\Demo;
 
 use App\Models\Customer;
+use App\Models\User;
 use App\Support\Audit\AuditLogger;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -59,6 +60,12 @@ class ResetData
                 foreach ($tables as $table) {
                     $deleted[$table] = DB::table($table)->where('customer_id', $customer->id)->delete();
                 }
+
+                // Saved notifications point at the documents just deleted.
+                $deleted['notifications'] = DB::table('notifications')
+                    ->where('notifiable_type', (new User)->getMorphClass())
+                    ->whereIn('notifiable_id', User::query()->where('customer_id', $customer->id)->select('id'))
+                    ->delete();
 
                 // Numbering starts again at 1; the prefixes chosen in Settings stay.
                 DB::table('document_sequences')->where('customer_id', $customer->id)->update(['next_number' => 1]);

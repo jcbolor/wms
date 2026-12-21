@@ -21,9 +21,10 @@ use BackedEnum;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 
 /**
- * Pushes new floor work to the people who do it, the moment a document reaches the status
+ * Tells the people who do new floor work (pushed, and kept on their Notifications page) the moment a document reaches the status
  * that puts it in their work queue (see WorkQueue, which lists the same work in the bell).
  * The person who did the step is never alerted, nor anyone the work queue would leave out.
  */
@@ -53,13 +54,12 @@ class WorkAlerts
         $recipients = User::query()
             ->where('customer_id', $model->customer_id)
             ->where('is_active', true)
-            ->whereHas('pushSubscriptions')
             ->whereHas('roles.permissions', fn ($query) => $query->where('key', $permission->value))
             ->whereKeyNot(array_values(array_filter([Auth::id(), $notMine ? $model->{$notMine} : null])))
             ->get();
 
         if ($recipients->isNotEmpty()) {
-            Notification::send($recipients, new WorkAlert($title, $body, $path, "{$model->getMorphClass()}-{$model->getKey()}"));
+            Notification::send($recipients, new WorkAlert($title, $body, $path, Str::snake(class_basename($model)).'-'.$model->getKey()));
         }
     }
 

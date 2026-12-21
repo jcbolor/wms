@@ -164,7 +164,8 @@ the site comes back on the previous code.
    cd /home/bizlabitsolutions-wms/htdocs/wms.bizlabitsolutions.com && /usr/bin/php8.4 artisan schedule:run >> /dev/null 2>&1
    ```
 
-   It runs the nightly ledger check (02:15) and the 15-minute overdue-approval reminders. Keep it at
+   It runs the nightly ledger check (02:15), the notification clean-up (03:10) and the 15-minute
+   overdue-approval reminders. Keep it at
    every minute: the scheduler decides itself what is due.
 
 5. **Background worker (Horizon).** Emails and phone notifications are sent by Horizon. Add a second
@@ -278,15 +279,17 @@ The sign-in screen has an **Install WarePro on this device** button where instal
 (Safari → Share → Add to Home Screen, iOS 16.4 or newer), then turn it on from the installed app.
 Signing out turns notifications off on that device.
 
-What gets pushed, only to people whose role does that work, and never to the person who did the
+What people are told, only when their role does that work, and never the person who did the
 previous step:
 
-- approvals waiting, overdue, approved or rejected, stock on its way, ledger check failed
-  (the same events as the emails, sent whether or not email is set up);
+- approvals waiting, overdue, approved or rejected, stock on its way, ledger check failed;
 - floor work: a delivery to count or recount, stock on the dock to put away, a transfer to carry
   out, a request to pick, pack or dispatch, a box to verify, a count or recount, a return to decide.
 
-Tapping a notification opens the page to act on.
+Every alert is **pushed** to the person's devices and **kept on their Notifications page** (the bell
+→ See all notifications), where unread ones are marked and tapping one opens it. Only an **overdue
+approval** is also emailed (see Email below). Notifications stay on the page for 90 days, changeable
+under Settings; a nightly task clears older ones.
 
 ### Email (Brevo)
 
@@ -303,10 +306,9 @@ MAIL_FROM_ADDRESS=wms@bizlabitsolutions.com
 MAIL_FROM_NAME=WarePro
 ```
 
-then `php artisan config:cache && php artisan horizon:terminate`. Emails go to approvers when
-something waits for them, to requesters when their request is decided or dispatched, to the
-escalation role when an approval is overdue, and to settings managers if the nightly ledger check
-fails. A company can turn workflow emails off under Settings.
+then `php artisan config:cache && php artisan horizon:terminate`. Email is kept to one case: the
+escalation role is emailed when an approval runs past its time limit. Everything else is pushed and
+kept on the Notifications page instead. A company can turn that email off under Settings.
 
 ### Accounts and checks
 
