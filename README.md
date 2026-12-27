@@ -98,7 +98,8 @@ cd ~/htdocs/wms.bizlabitsolutions.com
 | Create the accounts and approval rules (safe to run again) | `php artisan db:seed --force` |
 | **Demo:** accounts, approval rules and demo data in one go | `php artisan db:seed --class=DemoSeeder --force` |
 | Clear all stock and data (before go-live, or to redo the demo) | `php artisan warepro:reset-data` |
-| Turn on phone notifications (once) | `php artisan webpush:vapid` then `./deploy.sh` |
+| Back up the database now | `bash docs/deploy/db-dump.sh` |
+| Turn on phone notifications (once) | `php artisan webpush:vapid`, `php artisan optimize`, `php artisan horizon:terminate` |
 | Add or reset an administrator | `php artisan warepro:create-admin` |
 | Check that stock figures add up | `php artisan warepro:verify-ledger` |
 | Rebuild stock figures if the check reports drift | `php artisan warepro:rebuild-balances` |
@@ -116,9 +117,17 @@ Use `warepro:reset-data` instead: it keeps accounts, roles, approval rules, sett
 ./deploy.sh
 ```
 
-It shows a short maintenance page, pulls the code, installs packages, builds the screens, applies
-database changes, caches settings and restarts the background workers. If a step fails, it stops and
-the site comes back on the previous code.
+It backs up the database, shows a short maintenance page, pulls the code, installs packages, builds
+the screens, applies database changes, caches settings, restarts the background workers and brings
+the site back, then runs the ledger check.
+
+- It deploys the branch the folder is on. Nothing new on GitHub: it says so and changes nothing.
+- It refuses to run as root, with files changed on the server, or when the pull cannot be applied
+  cleanly. In each case the site stays up.
+- If a step fails after the maintenance page is on, the site **stays** in maintenance mode, because
+  the code may be half updated. Fix the cause and run `./deploy.sh` again, or `php artisan up`.
+- The backup is `storage/app/backups/<date>/<database>-<time>.sql.gz`, kept 14 days.
+  `./deploy.sh --no-backup` skips it (only when one was just taken).
 
 ### First-time setup (once)
 
@@ -138,7 +147,16 @@ the site comes back on the previous code.
    Leave `SANCTUM_STATEFUL_DOMAINS` unset, or sign-in fails with "Unauthenticated."
    `SCHEDULE_TIMEZONE` makes the nightly tasks run at night Manila time instead of UTC.
 
-2. **Install:** `./deploy.sh`
+2. **Install** (`./deploy.sh` is for updates: on a fresh copy it finds nothing new and stops):
+
+   ```sh
+   composer install --no-dev -o --no-interaction
+   npm ci --no-audit --no-fund
+   npm run build
+   php artisan migrate --force
+   php artisan warepro:sync-permissions
+   php artisan optimize
+   ```
 
 3. **Accounts and approval rules:** `php artisan db:seed --force` creates the company, its roles, five
    team accounts (each with the password `password`) and a starter approval rule for every action
@@ -265,10 +283,12 @@ Free, with no third-party account: the browser's own push service delivers them.
 
 ```sh
 php artisan webpush:vapid
-./deploy.sh
+php artisan optimize
+php artisan horizon:terminate
 ```
 
-The first command writes `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` into `.env`. Run it **only once**:
+The first command writes `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` into `.env`; the other two make
+the app and Horizon read them. Run the first **only once**:
 new keys disconnect every device that already turned notifications on. Back up those two lines with
 the rest of `.env`. Pushes are sent by Horizon (step 5), like emails.
 
