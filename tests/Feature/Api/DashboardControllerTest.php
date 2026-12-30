@@ -103,3 +103,43 @@ it('shows stock value as unknown, not zero, when nothing has a cost', function (
         ->assertJsonPath('data.stock.value_visible', true)
         ->assertJsonPath('data.stock.value', null);
 });
+
+it('keeps the stock snapshot for the configured time, then works it out again', function () {
+    config(['warepro.cache.dashboard_stock_seconds' => 60]);
+    $viewer = userWithPermissions([Permission::StockView]);
+    ['bin' => $bin, 'sku' => $sku] = stockSetup($viewer->customer);
+    stockUp($viewer, $bin, $sku, '5');
+    $this->actingAs($viewer)->getJson('/api/dashboard')->assertOk()->assertJsonPath('data.stock.units_on_hand', '5');
+
+    stockUp($viewer, $bin, $sku, '3');
+
+    $this->actingAs($viewer)->getJson('/api/dashboard')->assertOk()->assertJsonPath('data.stock.units_on_hand', '5');
+
+    $this->travel(61)->seconds();
+
+    $this->getJson('/api/dashboard')->assertOk()->assertJsonPath('data.stock.units_on_hand', '8');
+});
+
+it('works the stock snapshot out every time when keeping it is turned off', function () {
+    config(['warepro.cache.dashboard_stock_seconds' => 0]);
+    $viewer = userWithPermissions([Permission::StockView]);
+    ['bin' => $bin, 'sku' => $sku] = stockSetup($viewer->customer);
+    stockUp($viewer, $bin, $sku, '5');
+    $this->actingAs($viewer)->getJson('/api/dashboard')->assertOk()->assertJsonPath('data.stock.units_on_hand', '5');
+
+    stockUp($viewer, $bin, $sku, '3');
+
+    $this->actingAs($viewer)->getJson('/api/dashboard')->assertOk()->assertJsonPath('data.stock.units_on_hand', '8');
+});
+
+it('does not share one company\'s stock snapshot with another', function () {
+    config(['warepro.cache.dashboard_stock_seconds' => 60]);
+    $viewer = userWithPermissions([Permission::StockView]);
+    ['bin' => $bin, 'sku' => $sku] = stockSetup($viewer->customer);
+    stockUp($viewer, $bin, $sku, '5');
+    $this->actingAs($viewer)->getJson('/api/dashboard')->assertOk()->assertJsonPath('data.stock.units_on_hand', '5');
+
+    $this->actingAs(userWithPermissions([Permission::StockView]))->getJson('/api/dashboard')
+        ->assertOk()
+        ->assertJsonPath('data.stock.units_on_hand', '0');
+});

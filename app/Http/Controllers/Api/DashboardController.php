@@ -16,8 +16,10 @@ use App\Models\User;
 use App\Support\Dashboard\WorkQueue;
 use App\Support\Stock\CostService;
 use App\Support\Stock\Qty;
+use App\Support\Tenancy\CurrentCustomer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * The dashboard: what needs the user's attention, how work is flowing, a stock snapshot
@@ -53,7 +55,7 @@ class DashboardController extends Controller
             ['key' => 'to_check', 'label' => 'To check', 'count' => Receipt::query()->where('status', ReceiptStatus::Counted)->count(), 'route' => ['name' => 'receipts', 'query' => ['status' => 'counted']]],
             ['key' => 'discrepancy', 'label' => 'Discrepancy', 'count' => Receipt::query()->where('status', ReceiptStatus::Discrepancy)->count(), 'route' => ['name' => 'receipts', 'query' => ['status' => 'discrepancy']], 'tone' => 'warning'],
             ['key' => 'on_dock', 'label' => 'On the dock', 'count' => StockBalance::query()->whereHas('location', fn ($query) => $query->where('kind', LocationKind::Dock))->where('stock_status', StockStatus::Available)->where('quantity', '>', 0)->count(), 'route' => ['name' => 'putaway']],
-            ['key' => 'received_today', 'label' => 'Received today', 'count' => Receipt::query()->where('status', ReceiptStatus::Completed)->whereDate('completed_at', today())->count(), 'route' => ['name' => 'receipts', 'query' => ['status' => 'completed']], 'tone' => 'success'],
+            ['key' => 'received_today', 'label' => 'Received today', 'count' => Receipt::query()->where('status', ReceiptStatus::Completed)->where('completed_at', '>=', today())->where('completed_at', '<', today()->addDay())->count(), 'route' => ['name' => 'receipts', 'query' => ['status' => 'completed']], 'tone' => 'success'],
         ];
     }
 
@@ -71,7 +73,7 @@ class DashboardController extends Controller
             ['key' => 'to_pack', 'label' => 'To pack', 'count' => $count(StockRequestStatus::Picked), 'route' => ['name' => 'stock-requests', 'query' => ['status' => 'picked']]],
             ['key' => 'to_dispatch', 'label' => 'To dispatch', 'count' => $count(StockRequestStatus::Packed), 'route' => ['name' => 'stock-requests', 'query' => ['status' => 'packed']]],
             ['key' => 'on_the_way', 'label' => 'On the way', 'count' => $count(StockRequestStatus::Dispatched), 'route' => ['name' => 'stock-requests', 'query' => ['status' => 'dispatched']]],
-            ['key' => 'delivered_today', 'label' => 'Delivered today', 'count' => StockRequest::query()->where('status', StockRequestStatus::Delivered)->whereDate('delivered_at', today())->count(), 'route' => ['name' => 'stock-requests', 'query' => ['status' => 'delivered']], 'tone' => 'success'],
+            ['key' => 'delivered_today', 'label' => 'Delivered today', 'count' => StockRequest::query()->where('status', StockRequestStatus::Delivered)->where('delivered_at', '>=', today())->where('delivered_at', '<', today()->addDay())->count(), 'route' => ['name' => 'stock-requests', 'query' => ['status' => 'delivered']], 'tone' => 'success'],
         ];
     }
 
@@ -80,12 +82,27 @@ class DashboardController extends Controller
      */
     private function stock(User $user): array
     {
+        $valueVisible = $user->can(Permission::CostsView->value);
+
+        // The value reads every costed line of the stock ledger, and every open dashboard asks
+        // again each minute, so one answer is shared by the company's people for a short while.
+        return Cache::remember(
+            sprintf('dashboard-stock:%d:%d', app(CurrentCustomer::class)->id(), $valueVisible),
+            (int) config('warepro.cache.dashboard_stock_seconds'),
+            fn (): array => $this->stockSnapshot($valueVisible),
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function stockSnapshot(bool $valueVisible): array
+    {
         $physical = StockBalance::query()->where('is_virtual', false)->where('quantity', '>', 0);
 
         // Value only for people who may see costs, and only when something has a cost:
         // a stock value of 0 for uncosted stock would be wrong, not just unknown.
         $value = null;
-        $valueVisible = $user->can(Permission::CostsView->value);
         if ($valueVisible) {
             $costs = $this->costs->averageCosts();
             foreach ((clone $physical)->selectRaw('sku_id, SUM(quantity) as total')->groupBy('sku_id')->pluck('total', 'sku_id') as $skuId => $total) {

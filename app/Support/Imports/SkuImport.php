@@ -18,6 +18,13 @@ class SkuImport implements ImportDefinition
     private ?array $units = null;
 
     /**
+     * What the whole file says, worked out once instead of once per row.
+     *
+     * @var array{codes: array<string, int>, barcodes: array<string, int>, skus: array<string, int>, owners: array<string, list<int>>}|null
+     */
+    private ?array $file = null;
+
+    /**
      * Unit ids by code, loaded on first use.
      *
      * @return array<string, int>
@@ -60,24 +67,69 @@ class SkuImport implements ImportDefinition
             }
         }
 
-        if (collect($rows)->where('sku_code', $row['sku_code'] ?? null)->count() > 1) {
+        $file = $this->file($rows);
+        $code = (string) ($row['sku_code'] ?? '');
+
+        if (($file['codes'][$code] ?? 0) > 1) {
             $validator->errors()->add('sku_code', 'This SKU appears more than once in the file.');
         }
 
-        $sku = Sku::query()->where('code', (string) ($row['sku_code'] ?? ''))->first();
+        $skuId = $file['skus'][mb_strtolower($code)] ?? null;
         foreach (['base_barcode', 'pack_barcode'] as $column) {
             $barcode = (string) ($row[$column] ?? '');
             if ($barcode === '') {
                 continue;
             }
 
-            $usedElsewhere = SkuUnit::query()->where('barcode', $barcode)->when($sku, fn ($query) => $query->where('sku_id', '!=', $sku->id))->exists();
-            $inFileTwice = collect($rows)->filter(fn ($other) => in_array($barcode, [(string) ($other['base_barcode'] ?? ''), (string) ($other['pack_barcode'] ?? '')], true))->count() > 1;
+            $usedElsewhere = array_diff($file['owners'][mb_strtolower($barcode)] ?? [], [$skuId]) !== [];
+            $inFileTwice = ($file['barcodes'][$barcode] ?? 0) > 1;
 
             if ($usedElsewhere || $inFileTwice) {
                 $validator->errors()->add($column, 'This barcode already belongs to another SKU.');
             }
         }
+    }
+
+    /**
+     * How often each SKU code and barcode appears in the file, and which existing SKUs already
+     * hold those codes and barcodes: a few queries for the whole file.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @return array{codes: array<string, int>, barcodes: array<string, int>, skus: array<string, int>, owners: array<string, list<int>>}
+     */
+    private function file(array $rows): array
+    {
+        if ($this->file !== null) {
+            return $this->file;
+        }
+
+        $codes = [];
+        $barcodes = [];
+        foreach ($rows as $row) {
+            $code = (string) ($row['sku_code'] ?? '');
+            $codes[$code] = ($codes[$code] ?? 0) + 1;
+
+            // A row counts once for a barcode, even when it gives it for both units.
+            foreach (array_unique(array_filter([(string) ($row['base_barcode'] ?? ''), (string) ($row['pack_barcode'] ?? '')], fn (string $barcode) => $barcode !== '')) as $barcode) {
+                $barcodes[$barcode] = ($barcodes[$barcode] ?? 0) + 1;
+            }
+        }
+
+        $skus = [];
+        foreach (array_chunk(array_map('strval', array_keys($codes)), 1000) as $chunk) {
+            foreach (Sku::query()->whereIn('code', $chunk)->pluck('id', 'code') as $code => $id) {
+                $skus[mb_strtolower((string) $code)] = (int) $id;
+            }
+        }
+
+        $owners = [];
+        foreach (array_chunk(array_map('strval', array_keys($barcodes)), 1000) as $chunk) {
+            foreach (SkuUnit::query()->whereIn('barcode', $chunk)->get(['barcode', 'sku_id']) as $unit) {
+                $owners[mb_strtolower((string) $unit->barcode)][] = (int) $unit->sku_id;
+            }
+        }
+
+        return $this->file = ['codes' => $codes, 'barcodes' => $barcodes, 'skus' => $skus, 'owners' => $owners];
     }
 
     public function import(array $rows): void

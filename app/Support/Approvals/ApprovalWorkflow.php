@@ -77,8 +77,10 @@ class ApprovalWorkflow
 
     /**
      * Whether a user may decide the request's current step right now.
+     *
+     * @param  list<int>|null  $roleIds  The user's role ids, when checking many requests at once.
      */
-    public function canDecide(User $user, ApprovalRequest $request): bool
+    public function canDecide(User $user, ApprovalRequest $request, ?array $roleIds = null): bool
     {
         $step = $request->currentStep();
 
@@ -88,8 +90,8 @@ class ApprovalWorkflow
 
         $earlier = $request->decisions->where('decision', 'approved')->pluck('user_id')->all();
 
-        return $this->engine->canApproveStep($user, $request->requested_by, $step, $earlier)
-            || ($request->isOverdue() && $this->engine->canApproveStep($user, $request->requested_by, $step, $earlier, escalated: true));
+        return $this->engine->canApproveStep($user, $request->requested_by, $step, $earlier, approverRoleIds: $roleIds)
+            || ($request->isOverdue() && $this->engine->canApproveStep($user, $request->requested_by, $step, $earlier, escalated: true, approverRoleIds: $roleIds));
     }
 
     /**
@@ -157,12 +159,15 @@ class ApprovalWorkflow
      */
     public function inboxFor(User $user): Collection
     {
+        // Read once, not once for every pending request.
+        $roleIds = $user->roles()->pluck('roles.id')->map(fn ($id) => (int) $id)->all();
+
         return ApprovalRequest::query()
             ->where('status', ApprovalStatus::Pending)
             ->with(['decisions', 'requester'])
             ->orderBy('id')
             ->get()
-            ->filter(fn (ApprovalRequest $request) => $this->canDecide($user, $request))
+            ->filter(fn (ApprovalRequest $request) => $this->canDecide($user, $request, $roleIds))
             ->values();
     }
 }

@@ -16,6 +16,9 @@ class LocationImport implements ImportDefinition
     /** @var array<string, int>|null */
     private ?array $warehouses = null;
 
+    /** @var array<string, int>|null how often each warehouse and location code appears in the file */
+    private ?array $occurrences = null;
+
     /**
      * Warehouse ids by code, loaded on first use.
      *
@@ -47,9 +50,11 @@ class LocationImport implements ImportDefinition
             $validator->errors()->add('warehouse_code', 'No warehouse has this code.');
         }
 
-        $duplicates = collect($rows)->filter(fn ($other) => ($other['warehouse_code'] ?? null) == ($row['warehouse_code'] ?? null)
-            && strcasecmp((string) ($other['location_code'] ?? ''), (string) ($row['location_code'] ?? '')) === 0);
-        if ($duplicates->count() > 1) {
+        // Counted once for the whole file, not once per row.
+        $key = fn (array $row): string => ($row['warehouse_code'] ?? '')."\0".strtolower((string) ($row['location_code'] ?? ''));
+        $this->occurrences ??= array_count_values(array_map($key, $rows));
+
+        if ($this->occurrences[$key($row)] > 1) {
             $validator->errors()->add('location_code', 'This location appears more than once in the file.');
         }
     }

@@ -23,13 +23,14 @@ use App\Models\StockTransaction;
 use App\Support\Exports\ArrayExport;
 use App\Support\Stock\CostService;
 use App\Support\Stock\Qty;
+use App\Support\Tenancy\CurrentCustomer;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -43,6 +44,9 @@ class ReportController extends Controller
 {
     /** The most rows one Excel export holds. */
     private const EXPORT_LIMIT = 100000;
+
+    /** How many rows of an export are read from the database at a time. */
+    private const EXPORT_CHUNK = 2000;
 
     public function __construct(private CostService $costs) {}
 
@@ -214,7 +218,7 @@ class ReportController extends Controller
             'note' => $entry->transaction->note,
         ]);
 
-        return $this->respondPaged($request, $query, $map, ['Posted', 'Type', 'Location', 'SKU', 'Lot', 'Status', 'Quantity', 'By', 'Note'], 'stock-movements');
+        return $this->respondPaged($request, $query, $map, ['Posted', 'Type', 'Location', 'SKU', 'Lot', 'Status', 'Quantity', 'By', 'Note'], 'stock-movements', rememberTotalFor: $filters);
     }
 
     /**
@@ -224,61 +228,108 @@ class ReportController extends Controller
     {
         $this->authorizeReport($request);
 
-        // Each list is narrowed to the lines with a difference first; their documents and SKUs
-        // are loaded only for those.
+        // The database picks out the lines with a difference, newest first, and pages them; the
+        // documents and SKUs are then loaded for the shown lines only, never the whole history.
         $receiving = ReceiptLine::query()
-            ->whereHas('receipt', fn ($query) => $query->whereIn('status', [ReceiptStatus::Discrepancy, ReceiptStatus::Completed]))
-            ->get()
-            ->filter(fn ($line) => ($line->checked_quantity !== null && bccomp(Qty::of($line->checked_quantity), Qty::of($line->received_quantity), 4) !== 0)
-                || bccomp(Qty::of($line->rejected_quantity), '0', 4) > 0
-                || ($line->expected_quantity !== null && bccomp($line->finalQuantity(), Qty::of($line->expected_quantity), 4) !== 0))
-            ->load(['receipt', 'sku'])
-            ->map(fn ($line) => [
-                'date' => $line->receipt->updated_at->toIso8601String(),
-                'kind' => 'Receiving',
-                'document' => $line->receipt->receipt_no,
-                'sku' => $line->sku->code,
-                'expected' => Qty::format($line->expected_quantity ?? $line->received_quantity),
-                'actual' => Qty::format($line->finalQuantity()),
-                'difference' => Qty::format(bcsub($line->finalQuantity(), Qty::of($line->expected_quantity ?? $line->received_quantity), 4)),
-                'note' => $line->reject_reason ? 'Rejected '.Qty::format($line->rejected_quantity).': '.$line->reject_reason : null,
-            ]);
+            ->join('receipts', 'receipts.id', '=', 'receipt_lines.receipt_id')
+            ->whereIn('receipts.status', [ReceiptStatus::Discrepancy, ReceiptStatus::Completed])
+            ->where(fn ($query) => $query
+                ->where(fn ($query) => $query->whereNotNull('receipt_lines.checked_quantity')->whereRaw('receipt_lines.checked_quantity <> COALESCE(receipt_lines.received_quantity, 0)'))
+                ->orWhere('receipt_lines.rejected_quantity', '>', 0)
+                ->orWhere(fn ($query) => $query->whereNotNull('receipt_lines.expected_quantity')->whereRaw('COALESCE(receipt_lines.checked_quantity, receipt_lines.received_quantity, 0) <> receipt_lines.expected_quantity')))
+            ->selectRaw("'receiving' as source, receipt_lines.id as id, receipts.updated_at as happened_at");
 
         $counts = CycleCountLine::query()
-            ->whereHas('cycleCount', fn ($query) => $query->whereIn('status', [CycleCountStatus::PendingApproval, CycleCountStatus::Posted]))
-            ->get()
-            ->filter(fn ($line) => bccomp($line->variance(), '0', 4) !== 0)
-            ->load(['sku', 'location', 'cycleCount'])
-            ->map(fn ($line) => [
-                'date' => $line->updated_at->toIso8601String(),
-                'kind' => 'Cycle count',
-                'document' => $line->cycleCount?->count_no,
-                'sku' => $line->sku->code,
-                'expected' => Qty::format($line->system_quantity),
-                'actual' => Qty::format($line->finalQuantity()),
-                'difference' => Qty::format($line->variance()),
-                'note' => "Bin {$line->location->code}",
-            ]);
+            ->join('cycle_counts', 'cycle_counts.id', '=', 'cycle_count_lines.cycle_count_id')
+            ->whereIn('cycle_counts.status', [CycleCountStatus::PendingApproval, CycleCountStatus::Posted])
+            ->whereRaw('COALESCE(cycle_count_lines.recount_quantity, cycle_count_lines.counted_quantity, 0) <> COALESCE(cycle_count_lines.system_quantity, 0)')
+            ->selectRaw("'count' as source, cycle_count_lines.id as id, cycle_count_lines.updated_at as happened_at");
 
         $deliveries = PackageItem::query()
-            ->whereHas('package', fn ($query) => $query->where('status', PackageStatus::Delivered))
-            ->get()
-            ->filter(fn ($item) => bccomp(Qty::of($item->received_quantity), Qty::of($item->quantity), 4) !== 0)
-            ->load(['sku', 'package.stockRequest.store'])
-            ->map(fn ($item) => [
-                'date' => $item->package->received_at?->toIso8601String(),
-                'kind' => 'Delivery',
-                'document' => $item->package->package_no,
-                'sku' => $item->sku->code,
-                'expected' => Qty::format($item->quantity),
-                'actual' => Qty::format($item->received_quantity),
-                'difference' => Qty::format(bcsub(Qty::of($item->received_quantity), Qty::of($item->quantity), 4)),
-                'note' => trim($item->package->stockRequest->store->name.' '.($item->package->receive_note ? '· '.$item->package->receive_note : '')),
-            ]);
+            ->join('packages', 'packages.id', '=', 'package_items.package_id')
+            ->where('packages.status', PackageStatus::Delivered)
+            ->whereRaw('COALESCE(package_items.received_quantity, 0) <> package_items.quantity')
+            ->selectRaw("'delivery' as source, package_items.id as id, packages.received_at as happened_at");
 
-        $rows = $receiving->concat($counts)->concat($deliveries)->sortByDesc('date')->values();
+        $differences = $receiving->toBase()
+            ->unionAll($counts->toBase())
+            ->unionAll($deliveries->toBase())
+            ->orderByDesc('happened_at')
+            ->orderBy('source')
+            ->orderByDesc('id');
 
-        return $this->respond($request, $rows, ['Date', 'Kind', 'Document', 'SKU', 'Expected', 'Actual', 'Difference', 'Note'], 'discrepancies');
+        $headings = ['Date', 'Kind', 'Document', 'SKU', 'Expected', 'Actual', 'Difference', 'Note'];
+
+        if ($request->boolean('export')) {
+            set_time_limit(120);
+            $rows = [];
+            $differences->limit(self::EXPORT_LIMIT)->chunk(self::EXPORT_CHUNK, function (Collection $chunk) use (&$rows): void {
+                foreach ($this->discrepancyRows($chunk) as $row) {
+                    $rows[] = array_values($row);
+                }
+            });
+
+            return Excel::download(new ArrayExport($headings, $rows), 'warepro-discrepancies-'.now()->format('Ymd-His').'.xlsx');
+        }
+
+        $perPage = min(500, max(10, (int) $request->input('per_page', 50)));
+        $page = $differences->paginate($perPage);
+
+        return response()->json(['data' => $this->discrepancyRows(collect($page->items()))->values(), 'meta' => ['total' => $page->total()]]);
+    }
+
+    /**
+     * The report rows for a page of differences, in the same order.
+     *
+     * @param  Collection<int, object{source: string, id: int}>  $differences
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function discrepancyRows(Collection $differences): Collection
+    {
+        $idsOf = fn (string $source): array => $differences->where('source', $source)->pluck('id')->all();
+
+        $lines = [
+            'receiving' => ReceiptLine::query()->with(['receipt', 'sku'])->findMany($idsOf('receiving'))->keyBy('id'),
+            'count' => CycleCountLine::query()->with(['sku', 'location', 'cycleCount'])->findMany($idsOf('count'))->keyBy('id'),
+            'delivery' => PackageItem::query()->with(['sku', 'package.stockRequest.store'])->findMany($idsOf('delivery'))->keyBy('id'),
+        ];
+
+        return $differences->map(function (object $difference) use ($lines): array {
+            $line = $lines[$difference->source][$difference->id];
+
+            return match ($difference->source) {
+                'receiving' => [
+                    'date' => $line->receipt->updated_at->toIso8601String(),
+                    'kind' => 'Receiving',
+                    'document' => $line->receipt->receipt_no,
+                    'sku' => $line->sku->code,
+                    'expected' => Qty::format($line->expected_quantity ?? $line->received_quantity),
+                    'actual' => Qty::format($line->finalQuantity()),
+                    'difference' => Qty::format(bcsub($line->finalQuantity(), Qty::of($line->expected_quantity ?? $line->received_quantity), 4)),
+                    'note' => $line->reject_reason ? 'Rejected '.Qty::format($line->rejected_quantity).': '.$line->reject_reason : null,
+                ],
+                'count' => [
+                    'date' => $line->updated_at->toIso8601String(),
+                    'kind' => 'Cycle count',
+                    'document' => $line->cycleCount?->count_no,
+                    'sku' => $line->sku->code,
+                    'expected' => Qty::format($line->system_quantity),
+                    'actual' => Qty::format($line->finalQuantity()),
+                    'difference' => Qty::format($line->variance()),
+                    'note' => "Bin {$line->location->code}",
+                ],
+                'delivery' => [
+                    'date' => $line->package->received_at?->toIso8601String(),
+                    'kind' => 'Delivery',
+                    'document' => $line->package->package_no,
+                    'sku' => $line->sku->code,
+                    'expected' => Qty::format($line->quantity),
+                    'actual' => Qty::format($line->received_quantity),
+                    'difference' => Qty::format(bcsub(Qty::of($line->received_quantity), Qty::of($line->quantity), 4)),
+                    'note' => trim($line->package->stockRequest->store->name.' '.($line->package->receive_note ? '· '.$line->package->receive_note : '')),
+                ],
+            };
+        });
     }
 
     private function authorizeReport(Request $request): void
@@ -288,42 +339,47 @@ class ReportController extends Controller
     }
 
     /**
-     * @param  Collection<int, array<string, mixed>>  $rows
-     * @param  list<string>  $headings
-     */
-    /**
      * A report from a database query: one page of rows for the screen, or every row for Excel.
      *
-     * @param  Closure(Collection): Collection  $map  turns a page (or the whole export) into report rows
+     * @param  Closure(Collection): Collection  $map  turns a page (or a part of the export) into report rows
      * @param  list<string>  $headings
+     * @param  array<string, mixed>|null  $rememberTotalFor  the report's filters, when counting its rows is slow
+     *                                                       enough that the total is kept for a short while
      */
-    private function respondPaged(Request $request, Builder $query, Closure $map, array $headings, string $name): JsonResponse|BinaryFileResponse
+    private function respondPaged(Request $request, Builder $query, Closure $map, array $headings, string $name, ?array $rememberTotalFor = null): JsonResponse|BinaryFileResponse
     {
         if ($request->boolean('export')) {
             // A whole warehouse in one sheet can take longer than a screen request is allowed.
             set_time_limit(120);
-            $rows = collect();
-            (clone $query)->limit(self::EXPORT_LIMIT)->get()->chunk(2000)->each(fn (Collection $chunk) => $rows->push(...$map($chunk->values())->all()));
+            // Read and turned into rows a part at a time, so the models of the whole export
+            // are never in memory together.
+            $rows = [];
+            (clone $query)->limit(self::EXPORT_LIMIT)->chunk(self::EXPORT_CHUNK, function (Collection $chunk) use (&$rows, $map): void {
+                foreach ($map($chunk) as $row) {
+                    $rows[] = array_values($row);
+                }
+            });
 
-            return Excel::download(new ArrayExport($headings, $rows->map(fn ($row) => array_values($row))->all()), "warepro-{$name}-".now()->format('Ymd-His').'.xlsx');
+            return Excel::download(new ArrayExport($headings, $rows), "warepro-{$name}-".now()->format('Ymd-His').'.xlsx');
         }
 
         $perPage = min(500, max(10, (int) $request->input('per_page', 50)));
-        $page = $query->paginate($perPage);
 
-        return response()->json(['data' => $map($query->getModel()->newCollection($page->items()))->values(), 'meta' => ['total' => $page->total()]]);
-    }
+        if ($rememberTotalFor === null) {
+            $page = $query->paginate($perPage);
 
-    private function respond(Request $request, Collection $rows, array $headings, string $name): JsonResponse|BinaryFileResponse
-    {
-        if ($request->boolean('export')) {
-            return Excel::download(new ArrayExport($headings, $rows->map(fn ($row) => array_values($row))->all()), "warepro-{$name}-".now()->format('Ymd-His').'.xlsx');
+            return response()->json(['data' => $map($query->getModel()->newCollection($page->items()))->values(), 'meta' => ['total' => $page->total()]]);
         }
 
-        $page = max(1, (int) $request->input('page', 1));
-        $perPage = min(500, max(10, (int) $request->input('per_page', 50)));
-        $paginator = new LengthAwarePaginator($rows->forPage($page, $perPage)->values(), $rows->count(), $perPage, $page);
+        // Counting every matching row costs far more than reading one page of them, so the
+        // total is counted once and reused while someone pages through the same report.
+        $total = Cache::remember(
+            sprintf('report-total:%d:%s:%s', app(CurrentCustomer::class)->id(), $name, md5(json_encode($rememberTotalFor))),
+            (int) config('warepro.cache.report_total_seconds'),
+            fn (): int => $query->toBase()->getCountForPagination(),
+        );
+        $page = $query->forPage(max(1, (int) $request->input('page', 1)), $perPage)->get();
 
-        return response()->json(['data' => $paginator->items(), 'meta' => ['total' => $paginator->total()]]);
+        return response()->json(['data' => $map($page)->values(), 'meta' => ['total' => $total]]);
     }
 }

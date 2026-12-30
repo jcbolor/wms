@@ -48,7 +48,13 @@ class OutboundService
     public function allocate(StockRequest $request): StockRequest
     {
         return DB::transaction(function () use ($request): StockRequest {
-            $request->loadMissing('lines');
+            $this->lock($request);
+
+            // Someone else allocated, cancelled or rejected it while this call waited its turn.
+            if (! in_array($request->status, [StockRequestStatus::PendingApproval, StockRequestStatus::Backordered], true)) {
+                return $request;
+            }
+
             $strategy = Customer::query()->findOrFail($request->customer_id)->setting('allocation_strategy');
 
             foreach ($request->lines as $line) {
@@ -113,24 +119,28 @@ class OutboundService
      */
     public function pick(StockRequest $request, StockReservation $allocation, User $user, int $scannedLocationId, int $scannedSkuId, string $quantity, bool $short, string $idempotencyKey): StockRequest
     {
-        $this->assertStatus($request, [StockRequestStatus::Allocated, StockRequestStatus::Picking]);
-
-        if ($allocation->status !== ReservationStatus::Allocated || $allocation->reservable?->stock_request_id !== $request->id) {
-            throw ValidationException::withMessages(['allocation' => 'This pick is no longer open.']);
-        }
-        if ($scannedLocationId !== $allocation->location_id) {
-            throw ValidationException::withMessages(['location' => "Wrong bin: pick from {$allocation->location->code}."]);
-        }
-        if ($scannedSkuId !== $allocation->sku_id) {
-            throw ValidationException::withMessages(['sku' => "Wrong item: pick {$allocation->sku->code}."]);
-        }
-
         $quantity = Qty::of($quantity);
-        if (bccomp($quantity, Qty::of($allocation->quantity), 4) > 0) {
-            throw ValidationException::withMessages(['quantity' => 'More than this pick asks for: '.Qty::format($allocation->quantity).'.']);
-        }
 
-        return DB::transaction(function () use ($request, $allocation, $quantity, $short, $idempotencyKey): StockRequest {
+        return DB::transaction(function () use ($request, $allocation, $scannedLocationId, $scannedSkuId, $quantity, $short, $idempotencyKey): StockRequest {
+            // Everything is checked under the lock, against the pick as it is now: a second
+            // person confirming the same pick waits here, then finds it is no longer open.
+            $this->lock($request);
+            $this->assertStatus($request, [StockRequestStatus::Allocated, StockRequestStatus::Picking]);
+            $allocation->refresh();
+
+            if ($allocation->status !== ReservationStatus::Allocated || $allocation->reservable?->stock_request_id !== $request->id) {
+                throw ValidationException::withMessages(['allocation' => 'This pick is no longer open.']);
+            }
+            if ($scannedLocationId !== $allocation->location_id) {
+                throw ValidationException::withMessages(['location' => "Wrong bin: pick from {$allocation->location->code}."]);
+            }
+            if ($scannedSkuId !== $allocation->sku_id) {
+                throw ValidationException::withMessages(['sku' => "Wrong item: pick {$allocation->sku->code}."]);
+            }
+            if (bccomp($quantity, Qty::of($allocation->quantity), 4) > 0) {
+                throw ValidationException::withMessages(['quantity' => 'More than this pick asks for: '.Qty::format($allocation->quantity).'.']);
+            }
+
             $line = $allocation->reservable;
 
             if (bccomp($quantity, '0', 4) > 0) {
@@ -186,10 +196,10 @@ class OutboundService
      */
     public function pack(StockRequest $request, User $user, array $items): Package
     {
-        $this->assertStatus($request, [StockRequestStatus::Picked]);
-        $request->loadMissing('lines');
-
         return DB::transaction(function () use ($request, $user, $items): Package {
+            $this->lock($request);
+            $this->assertStatus($request, [StockRequestStatus::Picked]);
+
             foreach ($items as $index => $item) {
                 $line = $request->lines->firstWhere('sku_id', $item['sku_id'])
                     ?? throw ValidationException::withMessages(["items.{$index}.sku_id" => 'This item is not on the request.']);
@@ -222,12 +232,15 @@ class OutboundService
      */
     public function unpack(Package $package): void
     {
-        if ($package->status !== PackageStatus::Sealed) {
-            throw ValidationException::withMessages(['package' => 'Only a package waiting for verification can be opened.']);
-        }
-
         DB::transaction(function () use ($package): void {
-            $request = $package->stockRequest()->with('lines')->firstOrFail();
+            $request = $package->stockRequest()->firstOrFail();
+            $this->lock($request);
+            $package->refresh();
+
+            if ($package->status !== PackageStatus::Sealed) {
+                throw ValidationException::withMessages(['package' => 'Only a package waiting for verification can be opened.']);
+            }
+
             foreach ($package->items as $item) {
                 $line = $request->lines->firstWhere('sku_id', $item->sku_id);
                 $line->update(['packed_quantity' => bcsub(Qty::of($line->packed_quantity), Qty::of($item->quantity), 4)]);
@@ -246,25 +259,31 @@ class OutboundService
      */
     public function verify(Package $package, User $user, array $counted): Package
     {
-        if ($package->status !== PackageStatus::Sealed) {
-            throw ValidationException::withMessages(['package' => 'This package is not waiting for verification.']);
-        }
-        if ($package->packed_by === $user->id) {
-            throw ValidationException::withMessages(['package' => 'Packing must be verified by someone other than the packer.']);
-        }
+        return DB::transaction(function () use ($package, $user, $counted): Package {
+            $request = $package->stockRequest()->firstOrFail();
+            $this->lock($request);
+            $package->refresh();
 
-        $expected = $package->items->groupBy('sku_id')->map(fn ($items) => $items->reduce(fn ($sum, $item) => bcadd($sum, Qty::of($item->quantity), 4), '0'));
-        $matches = $expected->count() === count(array_filter($counted, fn ($quantity) => bccomp(Qty::of($quantity), '0', 4) > 0))
-            && $expected->every(fn ($quantity, $skuId) => bccomp($quantity, Qty::of($counted[$skuId] ?? '0'), 4) === 0);
+            if ($package->status !== PackageStatus::Sealed) {
+                throw ValidationException::withMessages(['package' => 'This package is not waiting for verification.']);
+            }
+            if ($package->packed_by === $user->id) {
+                throw ValidationException::withMessages(['package' => 'Packing must be verified by someone other than the packer.']);
+            }
 
-        if (! $matches) {
-            throw ValidationException::withMessages(['package' => 'The counts do not match what was packed. Open the package and repack it.']);
-        }
+            $expected = $package->items->groupBy('sku_id')->map(fn ($items) => $items->reduce(fn ($sum, $item) => bcadd($sum, Qty::of($item->quantity), 4), '0'));
+            $matches = $expected->count() === count(array_filter($counted, fn ($quantity) => bccomp(Qty::of($quantity), '0', 4) > 0))
+                && $expected->every(fn ($quantity, $skuId) => bccomp($quantity, Qty::of($counted[$skuId] ?? '0'), 4) === 0);
 
-        $package->forceFill(['status' => PackageStatus::Verified, 'verified_by' => $user->id, 'verified_at' => now()])->save();
-        $this->markPackedIfDone($package->stockRequest()->with('lines')->firstOrFail());
+            if (! $matches) {
+                throw ValidationException::withMessages(['package' => 'The counts do not match what was packed. Open the package and repack it.']);
+            }
 
-        return $package;
+            $package->forceFill(['status' => PackageStatus::Verified, 'verified_by' => $user->id, 'verified_at' => now()])->save();
+            $this->markPackedIfDone($request);
+
+            return $package;
+        });
     }
 
     /**
@@ -276,9 +295,10 @@ class OutboundService
      */
     public function dispatch(StockRequest $request, User $user, array $details): Dispatch
     {
-        $this->assertStatus($request, [StockRequestStatus::Packed]);
-
         return DB::transaction(function () use ($request, $user, $details): Dispatch {
+            $this->lock($request);
+            $this->assertStatus($request, [StockRequestStatus::Packed]);
+
             $staging = $request->warehouse->locationOfKind(LocationKind::Staging);
             $dispatched = $request->warehouse->locationOfKind(LocationKind::Dispatched);
 
@@ -341,17 +361,20 @@ class OutboundService
      */
     public function receive(Package $package, User $user, array $received, ?string $note): Package
     {
-        if ($package->status !== PackageStatus::Dispatched) {
-            throw ValidationException::withMessages(['package' => 'This package is not on its way.']);
-        }
-
         return DB::transaction(function () use ($package, $user, $received, $note): Package {
+            $request = $package->stockRequest()->firstOrFail();
+            $this->lock($request);
+            $package->refresh();
+
+            if ($package->status !== PackageStatus::Dispatched) {
+                throw ValidationException::withMessages(['package' => 'This package is not on its way.']);
+            }
+
             foreach ($package->items as $item) {
                 $item->update(['received_quantity' => $received[$item->id] ?? throw ValidationException::withMessages(['items' => 'Confirm every item in the package.'])]);
             }
             $package->forceFill(['status' => PackageStatus::Delivered, 'received_by' => $user->id, 'received_at' => now(), 'receive_note' => $note])->save();
 
-            $request = $package->stockRequest;
             if (! $request->packages()->where('status', '!=', PackageStatus::Delivered)->exists()) {
                 $request->forceFill(['status' => StockRequestStatus::Delivered, 'delivered_at' => now()])->save();
             }
@@ -367,9 +390,10 @@ class OutboundService
      */
     public function cancel(StockRequest $request): StockRequest
     {
-        $this->assertStatus($request, [StockRequestStatus::PendingApproval, StockRequestStatus::Backordered, StockRequestStatus::Allocated]);
-
         return DB::transaction(function () use ($request): StockRequest {
+            $this->lock($request);
+            $this->assertStatus($request, [StockRequestStatus::PendingApproval, StockRequestStatus::Backordered, StockRequestStatus::Allocated]);
+
             StockReservation::query()
                 ->where('reservable_type', (new StockRequestLine)->getMorphClass())
                 ->whereIn('reservable_id', $request->lines()->pluck('id'))
@@ -393,8 +417,9 @@ class OutboundService
             ->where('warehouse_id', $warehouseId)
             ->where('status', StockRequestStatus::Backordered)
             ->whereHas('lines', fn ($query) => $query->whereIn('sku_id', $skuIds))
-            ->orderBy('id')
-            ->each(fn (StockRequest $request) => $this->allocate($request));
+            // By id, not by page: allocating a request takes it out of this list, and paging
+            // through a shrinking list would skip the requests that slide into the gap.
+            ->eachById(fn (StockRequest $request) => $this->allocate($request));
     }
 
     /**
@@ -519,6 +544,18 @@ class OutboundService
             : null;
 
         $shortfall->forceFill(['status' => RequestStatus::Completed, 'posted_at' => now(), 'resend_request_id' => $resend?->id])->save();
+    }
+
+    /**
+     * Lock the request for the rest of the database transaction and read it again with its lines,
+     * so two people acting on the same request take turns and the second sees what the first did.
+     */
+    private function lock(StockRequest $request): void
+    {
+        $locked = StockRequest::query()->lockForUpdate()->findOrFail($request->getKey());
+
+        $request->setRawAttributes($locked->getAttributes(), true);
+        $request->load('lines');
     }
 
     private function markPackedIfDone(StockRequest $request): void

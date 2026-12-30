@@ -5,13 +5,17 @@ use App\Enums\Permission;
 use App\Enums\StockStatus;
 use App\Enums\StockTransactionType;
 use App\Exceptions\StockException;
+use App\Listeners\FillBackorders;
+use App\Listeners\SendStockAlerts;
 use App\Models\Location;
 use App\Models\StockBalance;
 use App\Models\StockTransaction;
 use App\Notifications\LedgerCheckFailed;
 use App\Support\Stock\LedgerLine;
 use App\Support\Stock\StockPoster;
+use Illuminate\Events\CallQueuedListener;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 
 beforeEach(function () {
     $this->user = userWithPermissions([]);
@@ -120,4 +124,19 @@ it('emails the affected company\'s settings managers when the scheduled check fa
     $this->artisan('warepro:verify-ledger --notify')->assertFailed();
     Notification::assertSentTo($admin, LedgerCheckFailed::class, fn ($mail) => $mail->problemCount === 1);
     Notification::assertNotSentTo([$otherAdmin, $this->user], LedgerCheckFailed::class);
+});
+
+it('queues backorder filling and stock alerts instead of running them during the posting', function () {
+    Queue::fake([CallQueuedListener::class]);
+
+    $line = new LedgerLine($this->bin, $this->sku->id, '5', StockStatus::Available);
+    asCustomer($this->user->customer, fn () => $this->poster->post(
+        StockTransactionType::OpeningBalance,
+        $this->warehouse,
+        [$line, $line->opposite($this->warehouse->locationOfKind(LocationKind::Adjustment))],
+        'queued-listeners',
+    ));
+
+    Queue::assertPushed(CallQueuedListener::class, fn (CallQueuedListener $job) => $job->class === FillBackorders::class);
+    Queue::assertPushed(CallQueuedListener::class, fn (CallQueuedListener $job) => $job->class === SendStockAlerts::class);
 });

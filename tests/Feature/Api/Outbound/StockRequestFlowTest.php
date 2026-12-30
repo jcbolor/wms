@@ -6,8 +6,11 @@ use App\Enums\Permission;
 use App\Models\Customer;
 use App\Models\Location;
 use App\Models\StockBalance;
+use App\Models\StockRequest;
+use App\Models\StockReservation;
 use App\Models\Store;
 use App\Notifications\StockRequestDispatched;
+use App\Support\Outbound\OutboundService;
 use Illuminate\Support\Facades\Notification;
 
 beforeEach(function () {
@@ -150,3 +153,41 @@ it('reports a delivery shortfall as a discrepancy', function () {
         ->assertJsonPath('data.0.kind', 'Delivery')
         ->assertJsonPath('data.0.difference', '-1');
 });
+
+it('returns 422 when a pick that is already done is confirmed again, and moves no more stock', function () {
+    $request = raiseRequest('6');
+    $pick = $request['lines'][0]['picks'][0];
+    $confirm = fn (string $key) => $this->actingAs($this->picker)->postJson("/api/stock-requests/{$request['id']}/pick", [
+        'pick_id' => $pick['id'], 'scanned_location_id' => $this->older->id, 'scanned_sku_id' => $this->sku->id, 'quantity' => 4, 'idempotency_key' => $key,
+    ]);
+    $confirm('first')->assertOk()->assertJsonPath('data.status', 'picking')->assertJsonPath('data.lines.0.picked_quantity', '4.0000');
+
+    $confirm('second')->assertUnprocessable()->assertJsonValidationErrors(['allocation' => 'This pick is no longer open.']);
+
+    expect(quantityAt($this->older))->toBe('0.0000')
+        ->and(showRequestLine($request['id'], 'picked_quantity'))->toBe('4.0000');
+});
+
+it('returns 422 for a dispatch before the request is packed, and moves no stock', function () {
+    $request = raiseRequest('2');
+
+    $this->actingAs($this->picker)->postJson("/api/stock-requests/{$request['id']}/dispatch", ['driver_name' => 'Juan Driver', 'vehicle_plate' => 'ABC 1234'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('request');
+
+    expect(quantityAt($this->older))->toBe('4.0000');
+});
+
+it('leaves an allocated request as it is when it is allocated a second time', function () {
+    $request = raiseRequest('6');
+
+    asCustomer($this->customer, fn () => app(OutboundService::class)->allocate(StockRequest::query()->findOrFail($request['id'])));
+
+    expect(asCustomer($this->customer, fn () => StockReservation::query()->pluck('quantity')->all()))->toBe(['4.0000', '2.0000'])
+        ->and(showRequestLine($request['id'], 'allocated_quantity'))->toBe('6.0000');
+});
+
+function showRequestLine(int $requestId, string $column): string
+{
+    return asCustomer(test()->customer, fn () => (string) StockRequest::query()->findOrFail($requestId)->lines()->value($column));
+}

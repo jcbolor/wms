@@ -44,6 +44,25 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | How long slow figures are kept
+    |--------------------------------------------------------------------------
+    |
+    | Figures that read the whole stock ledger are worked out once and reused for this many
+    | seconds, per company, so they are not recounted for every person on every refresh.
+    | 0 works them out every time.
+    |
+    */
+
+    'cache' => [
+        // The dashboard's stock snapshot: units on hand, SKUs in stock, quarantine and value.
+        'dashboard_stock_seconds' => 60,
+
+        // The number of rows in the stock movements report, for the same filters.
+        'report_total_seconds' => 60,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Team accounts created by `php artisan db:seed`
     |--------------------------------------------------------------------------
     |

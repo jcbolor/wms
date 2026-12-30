@@ -1,7 +1,11 @@
 <?php
 
+use App\Enums\CycleCountStatus;
 use App\Enums\Permission;
+use App\Enums\ReceiptStatus;
+use App\Models\CycleCount;
 use App\Models\Location;
+use App\Models\Receipt;
 use App\Models\Sku;
 
 beforeEach(function () {
@@ -83,4 +87,67 @@ it('adds up each SKU across bins, sorted by code, and filters by search', functi
     expect(collect($rows)->pluck('on_hand', 'sku')->all())->toBe(['AAA-FIRST' => '3', $this->sku->code => '17']);
 
     $this->getJson('/api/reports/stock-on-hand?search=aaa')->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.sku', 'AAA-FIRST');
+});
+
+it('lists only the receiving and count lines with a difference, newest first', function () {
+    asCustomer($this->viewer->customer, function () {
+        $line = ['sku_id' => $this->sku->id, 'uom_id' => $this->sku->base_uom_id];
+
+        $this->travelTo('2026-03-02 09:00:00');
+        $completed = Receipt::factory()->create(['warehouse_id' => $this->bin->warehouse_id, 'receipt_no' => 'RCV-000001', 'status' => ReceiptStatus::Completed]);
+        $completed->lines()->create([...$line, 'expected_quantity' => '10', 'received_quantity' => '10']);
+        $completed->lines()->create([...$line, 'expected_quantity' => '10', 'received_quantity' => '8']);
+
+        // Still being counted: not a recorded difference yet.
+        $draft = Receipt::factory()->create(['warehouse_id' => $this->bin->warehouse_id, 'status' => ReceiptStatus::Draft]);
+        $draft->lines()->create([...$line, 'expected_quantity' => '10', 'received_quantity' => '1']);
+
+        $this->travelTo('2026-03-03 09:00:00');
+        $count = CycleCount::create(['warehouse_id' => $this->bin->warehouse_id, 'count_no' => 'CNT-000001', 'status' => CycleCountStatus::Posted, 'created_by' => $this->viewer->id]);
+        $count->lines()->create(['location_id' => $this->bin->id, 'sku_id' => $this->sku->id, 'system_quantity' => '12', 'counted_quantity' => '12']);
+        $count->lines()->create(['location_id' => $this->bin->id, 'sku_id' => $this->sku->id, 'system_quantity' => '12', 'counted_quantity' => '9', 'recount_quantity' => '11']);
+    });
+
+    $this->actingAs($this->viewer)->getJson('/api/reports/discrepancies')
+        ->assertOk()
+        ->assertJsonPath('meta.total', 2)
+        ->assertJsonCount(2, 'data')
+        ->assertJsonPath('data.0.kind', 'Cycle count')
+        ->assertJsonPath('data.0.document', 'CNT-000001')
+        ->assertJsonPath('data.0.expected', '12')
+        ->assertJsonPath('data.0.actual', '11')
+        ->assertJsonPath('data.0.difference', '-1')
+        ->assertJsonPath('data.1.kind', 'Receiving')
+        ->assertJsonPath('data.1.document', 'RCV-000001')
+        ->assertJsonPath('data.1.expected', '10')
+        ->assertJsonPath('data.1.actual', '8')
+        ->assertJsonPath('data.1.difference', '-2');
+});
+
+it('pages discrepancies, with the total of all of them', function () {
+    asCustomer($this->viewer->customer, function () {
+        $receipt = Receipt::factory()->create(['warehouse_id' => $this->bin->warehouse_id, 'status' => ReceiptStatus::Completed]);
+        foreach (range(1, 11) as $short) {
+            $receipt->lines()->create(['sku_id' => $this->sku->id, 'uom_id' => $this->sku->base_uom_id, 'expected_quantity' => '20', 'received_quantity' => (string) (20 - $short)]);
+        }
+    });
+
+    $this->actingAs($this->viewer)->getJson('/api/reports/discrepancies?per_page=10&page=2')
+        ->assertOk()
+        ->assertJsonPath('meta.total', 11)
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.difference', '-1');
+});
+
+it('keeps the movements total for the configured time, then counts again', function () {
+    config(['warepro.cache.report_total_seconds' => 60]);
+    $this->actingAs($this->viewer)->getJson('/api/reports/movements')->assertOk()->assertJsonPath('meta.total', 1);
+
+    stockUp($this->viewer, $this->bin, $this->sku, '3');
+
+    $this->actingAs($this->viewer)->getJson('/api/reports/movements')->assertOk()->assertJsonPath('meta.total', 1)->assertJsonCount(2, 'data');
+
+    $this->travel(61)->seconds();
+
+    $this->getJson('/api/reports/movements')->assertOk()->assertJsonPath('meta.total', 2);
 });

@@ -67,8 +67,10 @@ class ApprovalEngine
      *
      * @param  array{role_id: int, escalate_to_role_id?: int|null}  $step
      * @param  list<int>  $earlierApproverIds
+     * @param  list<int>|null  $approverRoleIds  The approver's role ids when the caller already read them
+     *                                           (checking many requests at once); otherwise looked up here.
      */
-    public function canApproveStep(User $approver, int $requesterId, array $step, array $earlierApproverIds = [], bool $escalated = false): bool
+    public function canApproveStep(User $approver, int $requesterId, array $step, array $earlierApproverIds = [], bool $escalated = false, ?array $approverRoleIds = null): bool
     {
         if (! $approver->is_active || $approver->getKey() === $requesterId) {
             return false;
@@ -80,6 +82,12 @@ class ApprovalEngine
 
         $roleId = $escalated ? ($step['escalate_to_role_id'] ?? null) : $step['role_id'];
 
-        return $roleId !== null && $approver->roles()->whereKey($roleId)->exists();
+        if ($roleId === null) {
+            return false;
+        }
+
+        return $approverRoleIds !== null
+            ? in_array((int) $roleId, $approverRoleIds, true)
+            : $approver->roles()->whereKey($roleId)->exists();
     }
 }
