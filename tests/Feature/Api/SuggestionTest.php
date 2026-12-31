@@ -21,6 +21,24 @@ it('suggests values already used in this company only', function () {
         ->assertExactJson(['data' => ['Mezzanine']]);
 });
 
+it('suggests by the start of a value or of any word in it, not the middle of a word', function () {
+    $user = userWithPermissions([Permission::StockView]);
+    asCustomer($user->customer, function () {
+        $warehouse = Warehouse::factory()->create();
+        Location::factory()->for($warehouse)->create(['code' => 'X-1', 'zone' => 'Mezzanine']);
+        Location::factory()->for($warehouse)->create(['code' => 'X-3', 'zone' => 'Cold room']);
+        Location::factory()->for($warehouse)->create(['code' => 'X-4', 'zone' => '100%_dry']);
+    });
+    $suggested = fn (string $term) => $this->actingAs($user)->getJson('/api/suggestions/zone?q='.urlencode($term))->assertOk()->json('data');
+
+    expect($suggested('room'))->toBe(['Cold room'])
+        ->and($suggested('cold ro'))->toBe(['Cold room'])
+        ->and($suggested('old'))->toBe([])
+        ->and($suggested('zzan'))->toBe([])
+        ->and($suggested('%'))->toBe([])
+        ->and($suggested('100%'))->toBe(['100%_dry']);
+});
+
 it('returns 404 for a field that is not suggestible', function () {
     $this->actingAs(userWithPermissions([Permission::StockView]))->getJson('/api/suggestions/password')->assertNotFound();
 });

@@ -45,6 +45,28 @@ it('lists a warehouse\'s physical locations, leaving out virtual ones', function
     expect($codes)->toEqualCanonicalizing(['A-01-01', 'DOCK', 'STAGING']);
 });
 
+it('searches bins by the start of the code or of a part of it, in the order typed, and zones by word', function () {
+    $viewer = userWithPermissions([Permission::MasterDataView]);
+    $warehouse = asCustomer($viewer->customer, function () {
+        $warehouse = Warehouse::factory()->create();
+        Location::factory()->for($warehouse)->create(['code' => 'A-01-02', 'zone' => 'Cold room']);
+        Location::factory()->for($warehouse)->create(['code' => 'B-12-01', 'zone' => 'Mezzanine']);
+
+        return $warehouse;
+    });
+    $found = fn (string $term) => $this->actingAs($viewer)->getJson("/api/warehouses/{$warehouse->id}/locations?search=".urlencode($term))->assertOk()->json('data.*.code');
+
+    expect($found('a-01'))->toBe(['A-01-02'])
+        ->and($found('12'))->toBe(['B-12-01'])
+        ->and($found('room'))->toBe(['A-01-02'])
+        ->and($found('mezz'))->toBe(['B-12-01'])
+        ->and($found('01'))->toBe(['A-01-02', 'B-12-01'])
+        ->and($found('01-02'))->toBe(['A-01-02'])
+        ->and($found('a-02-01'))->toBe([])
+        ->and($found('zzan'))->toBe([])
+        ->and($found('2-0'))->toBe([]);
+});
+
 it('returns 404 for another customer\'s warehouse', function () {
     $warehouse = asCustomer(Customer::factory()->create(), fn () => Warehouse::factory()->create());
 

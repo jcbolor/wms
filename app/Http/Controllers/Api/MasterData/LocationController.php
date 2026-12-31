@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\LocationResource;
 use App\Models\Location;
 use App\Models\Warehouse;
+use App\Support\Search\WordSearch;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -17,8 +18,10 @@ class LocationController extends Controller
 {
     /**
      * Locations of one warehouse. Virtual locations are left out unless asked for.
+     * A search keeps the parts of a bin code in the order typed, so "A-02-01" never finds "A-01-02";
+     * it may start at any part of the code ("02-01"). Zones match by the start of any word.
      */
-    public function index(Request $request, Warehouse $warehouse): AnonymousResourceCollection
+    public function index(Request $request, Warehouse $warehouse, WordSearch $wordSearch): AnonymousResourceCollection
     {
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:40'],
@@ -29,8 +32,10 @@ class LocationController extends Controller
 
         $locations = $warehouse->locations()
             ->when($filters['search'] ?? null, fn ($query, string $search) => $query->where(fn ($query) => $query
-                ->whereLike('code', '%'.addcslashes($search, '\\%_').'%')
-                ->orWhereLike('zone', '%'.addcslashes($search, '\\%_').'%')))
+                ->whereLike('code', $wordSearch->startingWith($search))
+                ->orWhereLike('code', '%-'.$wordSearch->startingWith($search))
+                ->orWhereLike('zone', $wordSearch->startingWith($search))
+                ->orWhere(fn ($query) => $wordSearch->whereWordsStartInText($query, ['zone'], $wordSearch->allWords($search)))))
             ->when($filters['kind'] ?? null, fn ($query, string $kind) => $query->where('kind', $kind))
             ->unless($request->boolean('include_virtual'), fn ($query) => $query->whereNotIn('kind', LocationKind::virtual()))
             ->orderBy('zone')->orderBy('code')

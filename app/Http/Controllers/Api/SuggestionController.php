@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\ReceiptLine;
 use App\Models\Sku;
 use App\Models\StockReturnLine;
+use App\Support\Search\WordSearch;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -37,7 +38,7 @@ class SuggestionController extends Controller
         'reject_reason' => [ReceiptLine::class, 'reject_reason'],
     ];
 
-    public function __invoke(Request $request, string $field): JsonResponse
+    public function __invoke(Request $request, WordSearch $wordSearch, string $field): JsonResponse
     {
         abort_unless(array_key_exists($field, self::FIELDS), 404);
 
@@ -47,7 +48,9 @@ class SuggestionController extends Controller
         $values = $model::query()
             ->whereNotNull($column)
             ->where($column, '!=', '')
-            ->when($term !== '', fn ($query) => $query->whereLike($column, "%{$term}%"))
+            ->when($term !== '', fn ($query) => $query->where(fn ($query) => $query
+                ->whereLike($column, $wordSearch->startingWith($term))
+                ->orWhere(fn ($query) => $wordSearch->whereWordsStartInText($query, [$column], $wordSearch->allWords($term)))))
             ->distinct()
             ->orderBy($column)
             ->limit(20)

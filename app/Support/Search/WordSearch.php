@@ -20,14 +20,24 @@ class WordSearch
     }
 
     /**
-     * The words typed, as letters and digits. The database's word index leaves out short words,
+     * Every word typed, as letters and digits.
+     *
+     * @return list<string>
+     */
+    public function allWords(string $typed): array
+    {
+        return preg_split('/[^\p{L}\p{N}]+/u', $typed, -1, PREG_SPLIT_NO_EMPTY);
+    }
+
+    /**
+     * The words to look up in the database's word index. It leaves out short words,
      * so they are dropped when a longer word is there to search by.
      *
      * @return list<string>
      */
     public function words(string $typed): array
     {
-        $words = preg_split('/[^\p{L}\p{N}]+/u', $typed, -1, PREG_SPLIT_NO_EMPTY);
+        $words = $this->allWords($typed);
         $long = array_values(array_filter($words, fn (string $word) => mb_strlen($word) >= (int) config('warepro.search.min_word_length')));
 
         return $long === [] ? $words : $long;
@@ -48,12 +58,28 @@ class WordSearch
      */
     public function whereWordsStart(Builder $query, array $columns, array $words): Builder
     {
-        if ($words === []) {
-            return $query->whereRaw('1 = 0');
+        if ($words !== [] && in_array($query->getConnection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+            return $query->whereFullText($columns, collect($words)->map(fn (string $word) => "+{$word}*")->implode(' '), ['mode' => 'boolean']);
         }
 
-        if (in_array($query->getConnection()->getDriverName(), ['mysql', 'mariadb'], true)) {
-            return $query->whereFullText($columns, collect($words)->map(fn (string $word) => "+{$word}*")->implode(' '), ['mode' => 'boolean']);
+        return $this->whereWordsStartInText($query, $columns, $words);
+    }
+
+    /**
+     * The same match without a word index, by comparing the text itself: a space or a hyphen
+     * starts a word. For fields with no full-text index, where the records read are already few.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @param  non-empty-list<string>  $columns
+     * @param  list<string>  $words  from allWords()
+     * @return Builder<TModel>
+     */
+    public function whereWordsStartInText(Builder $query, array $columns, array $words): Builder
+    {
+        if ($words === []) {
+            return $query->whereRaw('1 = 0');
         }
 
         foreach ($words as $word) {
