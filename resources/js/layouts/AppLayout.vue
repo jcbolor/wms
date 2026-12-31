@@ -111,7 +111,7 @@ async function signOut() {
         </v-list>
 
         <template v-if="mdAndUp" #append>
-            <div class="pa-3">
+            <div class="pa-3" style="border-top: 1px solid rgba(255, 255, 255, 0.12)">
                 <v-btn block variant="text" color="white" :prepend-icon="rail ? undefined : mdiChevronDoubleLeft" :icon="rail ? mdiChevronDoubleRight : undefined" @click="rail = !rail">
                     <template v-if="!rail">Collapse</template>
                 </v-btn>

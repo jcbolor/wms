@@ -1,11 +1,15 @@
 <?php
 
 use App\Enums\ApprovalAction;
+use App\Enums\LocationKind;
 use App\Enums\Permission;
+use App\Enums\StockTransactionType;
 use App\Models\ApprovalRule;
 use App\Models\Location;
 use App\Models\Receipt;
 use App\Models\Role;
+use App\Support\Stock\LedgerLine;
+use App\Support\Stock\StockPoster;
 
 it('shows only the work the user can act on, oldest first within its urgency', function () {
     $receiver = userWithPermissions([Permission::ReceivingPerform]);
@@ -79,6 +83,21 @@ it('summarises stock and recent movements, with value only for people who see co
         ->assertJsonPath('data.activity.0.type', 'Opening balance')
         ->assertJsonPath('data.activity.0.units', '12')
         ->assertJsonPath('data.activity.0.by', $viewer->name);
+});
+
+it('counts the units of a movement that leaves the warehouse', function () {
+    $viewer = userWithPermissions([Permission::StockView]);
+    ['warehouse' => $warehouse, 'bin' => $bin, 'sku' => $sku] = stockSetup($viewer->customer);
+    stockUp($viewer, $bin, $sku, '12');
+    asCustomer($viewer->customer, function () use ($warehouse, $bin, $sku) {
+        $out = new LedgerLine($bin, $sku->id, '-5');
+        app(StockPoster::class)->post(StockTransactionType::Adjustment, $warehouse, [$out, $out->opposite($warehouse->locationOfKind(LocationKind::Adjustment))], 'five-out');
+    });
+
+    $this->actingAs($viewer)->getJson('/api/dashboard')
+        ->assertOk()
+        ->assertJsonPath('data.stock.units_on_hand', '7')
+        ->assertJsonPath('data.activity.0.units', '5');
 });
 
 it('filters a list by several statuses from a dashboard link', function () {

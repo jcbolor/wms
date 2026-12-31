@@ -122,6 +122,8 @@ class DashboardController extends Controller
 
     /**
      * The latest stock movements: who did what, to which document, how many units.
+     * Every posting balances, so the units that arrived somewhere are the units that moved,
+     * also when they left the warehouse.
      *
      * @return list<array<string, mixed>>
      */
@@ -133,7 +135,7 @@ class DashboardController extends Controller
         ];
 
         return StockTransaction::query()
-            ->with(['poster', 'reference', 'entries.location'])
+            ->with(['poster', 'reference', 'entries'])
             ->orderByDesc('posted_at')
             ->orderByDesc('id')
             ->limit(8)
@@ -143,7 +145,7 @@ class DashboardController extends Controller
                 'type' => $transaction->type->label(),
                 'document' => isset($numbers[$transaction->reference_type]) ? $transaction->reference?->{$numbers[$transaction->reference_type]} : null,
                 'units' => Qty::format($transaction->entries
-                    ->filter(fn ($entry) => ! $entry->location->isVirtual() && bccomp((string) $entry->quantity, '0', 4) > 0)
+                    ->filter(fn ($entry) => bccomp((string) $entry->quantity, '0', 4) > 0)
                     ->reduce(fn ($sum, $entry) => bcadd($sum, (string) $entry->quantity, 4), '0')),
                 'by' => $transaction->poster?->name,
                 'posted_at' => $transaction->posted_at->toIso8601String(),

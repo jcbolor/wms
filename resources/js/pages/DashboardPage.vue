@@ -217,7 +217,7 @@ onMounted(load);
                     <div class="d-flex flex-wrap align-baseline ga-2">
                         <span class="font-weight-medium">{{ item.type }}</span>
                         <span v-if="item.document" class="text-mono text-primary">{{ item.document }}</span>
-                        <span class="text-body-medium text-medium-emphasis">· {{ item.units }} units</span>
+                        <span class="text-body-medium text-medium-emphasis">· {{ item.units }} {{ Number(item.units) === 1 ? 'unit' : 'units' }}</span>
                     </div>
                     <div class="text-body-small text-medium-emphasis">{{ item.by }} · {{ timeAgo(item.posted_at) }}</div>
                 </v-timeline-item>

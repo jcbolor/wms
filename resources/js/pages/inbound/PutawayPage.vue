@@ -106,7 +106,7 @@ async function confirm() {
                             <div class="text-body-small text-medium-emphasis">On {{ item.location_code }} {{ timeAgo(item.waiting_since) }}</div>
                         </div>
                         <v-btn v-if="item.status === 'available'" color="primary" :prepend-icon="mdiTrayArrowDown" @click="start(item)">Put away</v-btn>
-                        <span v-else class="text-body-small text-medium-emphasis" style="max-width: 160px">Release from quarantine with a status change first.</span>
+                        <span v-else class="text-body-small text-medium-emphasis" style="max-width: 180px">{{ item.status_label }} stock stays here until an adjustment changes its status.</span>
                     </v-card-text>
                 </v-card>
             </v-col>

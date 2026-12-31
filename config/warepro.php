@@ -63,6 +63,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Search
+    |--------------------------------------------------------------------------
+    |
+    | The search box in the top bar finds codes and names by the words in them.
+    | The database leaves words shorter than this out of its word index, so
+    | they are left out of a search that also has longer words. It must equal
+    | the database server's innodb_ft_min_token_size.
+    |
+    */
+
+    'search' => [
+        'min_word_length' => 3,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Team accounts created by `php artisan db:seed`
     |--------------------------------------------------------------------------
     |

@@ -112,7 +112,7 @@ async function send(type, commit) {
                         <v-spacer />
                         <v-btn
                             color="primary"
-                            variant="flat"
+                            :variant="!state[type.key].result || state[type.key].result.errors.length > 0 || state[type.key].result.committed ? 'tonal' : 'flat'"
                             :disabled="!state[type.key].result || state[type.key].result.errors.length > 0 || state[type.key].result.committed"
                             :loading="state[type.key].busy"
                             @click="send(type.key, true)"
