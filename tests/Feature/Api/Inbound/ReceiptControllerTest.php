@@ -192,3 +192,19 @@ it('does not ask about a cancelled receipt, an old one, or when the company turn
     $this->travel(31)->days();
     $again()->assertCreated();
 });
+
+it('searches the list by the start of a field or of any word in the reference or supplier', function () {
+    asCustomer($this->customer, function () {
+        Receipt::factory()->for($this->warehouse)->create(['receipt_no' => 'RCV-000777', 'reference' => 'PO-EYE-9', 'supplier_name' => 'Acme Optical Supply']);
+        Receipt::factory()->for($this->warehouse)->create(['receipt_no' => 'RCV-000778', 'reference' => 'DR-55', 'supplier_name' => 'Bright Frames']);
+    });
+    asCustomer(Customer::factory()->create(), fn () => Receipt::factory()->create(['reference' => 'PO-EYE-1', 'supplier_name' => 'Acme Optical Supply']));
+    $found = fn (string $term) => $this->actingAs($this->receiver)->getJson('/api/receipts?search='.urlencode($term))->assertOk()->json('data.*.receipt_no');
+
+    expect($found('eye'))->toBe(['RCV-000777'])
+        ->and($found('optical acme'))->toBe(['RCV-000777'])
+        ->and($found('rcv-00077'))->toBe(['RCV-000778', 'RCV-000777'])
+        ->and($found('bright'))->toBe(['RCV-000778'])
+        ->and($found('ptical'))->toBe([])
+        ->and($found('--'))->toBe([]);
+});

@@ -14,6 +14,7 @@ use App\Models\SkuUnit;
 use App\Models\Supplier;
 use App\Rules\StatusList;
 use App\Support\Receiving\ReceivingService;
+use App\Support\Search\WordSearch;
 use App\Support\Tenancy\CurrentCustomer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -28,7 +29,7 @@ class ReceiptController extends Controller
 {
     public function __construct(private ReceivingService $receiving) {}
 
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(Request $request, WordSearch $wordSearch): AnonymousResourceCollection
     {
         $this->authorizeViewing();
 
@@ -42,9 +43,13 @@ class ReceiptController extends Controller
             ->with('warehouse')
             ->withCount('lines')
             ->when($filters['status'] ?? null, fn ($query, string $status) => $query->whereIn('status', StatusList::values($status)))
-            ->when($filters['search'] ?? null, function ($query, string $search) {
-                $term = '%'.addcslashes($search, '\\%_').'%';
-                $query->where(fn ($query) => $query->whereLike('receipt_no', $term)->orWhereLike('reference', $term)->orWhereLike('supplier_name', $term));
+            ->when($filters['search'] ?? null, function ($query, string $search) use ($wordSearch) {
+                // One lookup per field, as the top bar's search does, so each can use its index.
+                $term = $wordSearch->startingWith($search);
+                $query->whereIn('id', Receipt::query()->select('id')->whereLike('receipt_no', $term)
+                    ->union(Receipt::query()->select('id')->whereLike('reference', $term))
+                    ->union(Receipt::query()->select('id')->whereLike('supplier_name', $term))
+                    ->union($wordSearch->whereWordsStart(Receipt::query()->select('id'), ['reference', 'supplier_name'], $wordSearch->words($search))));
             })
             ->orderByDesc('id')
             ->paginate($filters['per_page'] ?? 25)
