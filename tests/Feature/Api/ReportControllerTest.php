@@ -5,6 +5,7 @@ use App\Enums\Permission;
 use App\Enums\ReceiptStatus;
 use App\Models\CycleCount;
 use App\Models\Location;
+use App\Models\Product;
 use App\Models\Receipt;
 use App\Models\Sku;
 
@@ -87,6 +88,24 @@ it('adds up each SKU across bins, sorted by code, and filters by search', functi
     expect(collect($rows)->pluck('on_hand', 'sku')->all())->toBe(['AAA-FIRST' => '3', $this->sku->code => '17']);
 
     $this->getJson('/api/reports/stock-on-hand?search=aaa')->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.sku', 'AAA-FIRST');
+});
+
+it('finds stock on hand by the start of a SKU code, product name or any word in them', function () {
+    $product = asCustomer($this->viewer->customer, fn () => Product::factory()->create(['name' => 'Sport Sunglasses']));
+    $extra = asCustomer($this->viewer->customer, fn () => Sku::factory()->for($product)->create(['code' => 'ZZZ-EYE-BLK']));
+    stockUp($this->viewer, $this->bin, $extra, '3');
+    $this->actingAs($this->viewer);
+
+    foreach (['zzz', 'eye', 'blk zzz', 'sport', 'sunglasses'] as $typed) {
+        foreach (['sku', 'bin'] as $group) {
+            $this->getJson('/api/reports/stock-on-hand?group='.$group.'&search='.urlencode($typed))
+                ->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.sku', 'ZZZ-EYE-BLK');
+        }
+    }
+
+    foreach (['unglasses', 'ye', '%'] as $typed) {
+        $this->getJson('/api/reports/stock-on-hand?search='.urlencode($typed))->assertOk()->assertJsonPath('meta.total', 0);
+    }
 });
 
 it('lists only the receiving and count lines with a difference, newest first', function () {

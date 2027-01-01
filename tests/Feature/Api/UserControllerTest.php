@@ -40,6 +40,21 @@ it('filters users by search, status and role', function () {
         ->assertJsonPath('data.*.id', [$picker->id]);
 });
 
+it('finds users by the start of their name, email or any word of their name', function () {
+    $viewer = userWithPermissions([Permission::UsersView]);
+    $picker = User::factory()->for($viewer->customer)->create(['name' => 'Pia Santos-Picker', 'email' => 'floor.lead@example.test']);
+    User::factory()->create(['name' => 'Pia Outsider']);
+    $this->actingAs($viewer);
+
+    foreach (['pia', 'santos', 'picker', 'pick pia', 'floor.lead'] as $typed) {
+        $this->getJson('/api/users?search='.urlencode($typed))->assertOk()->assertJsonPath('data.*.id', [$picker->id]);
+    }
+
+    foreach (['icker', 'lead', '%'] as $typed) {
+        $this->getJson('/api/users?search='.urlencode($typed))->assertOk()->assertJsonPath('data', []);
+    }
+});
+
 it('returns 404 for a user of another customer', function () {
     $viewer = userWithPermissions([Permission::UsersView]);
     $outsider = User::factory()->create();

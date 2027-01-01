@@ -21,6 +21,7 @@ use App\Models\StockLedgerEntry;
 use App\Models\StockReservation;
 use App\Models\StockTransaction;
 use App\Support\Exports\ArrayExport;
+use App\Support\Search\WordSearch;
 use App\Support\Stock\CostService;
 use App\Support\Stock\Qty;
 use App\Support\Tenancy\CurrentCustomer;
@@ -48,7 +49,7 @@ class ReportController extends Controller
     /** How many rows of an export are read from the database at a time. */
     private const EXPORT_CHUNK = 2000;
 
-    public function __construct(private CostService $costs) {}
+    public function __construct(private CostService $costs, private WordSearch $wordSearch) {}
 
     /**
      * Stock on hand at real locations, per SKU (with what can still be promised) or per bin.
@@ -68,13 +69,19 @@ class ReportController extends Controller
         // A warehouse holds hundreds of thousands of bin balances, so they are never all loaded:
         // the database filters, groups and pages, and costs are looked up for the shown rows only.
         $warehouseId = $filters['warehouse_id'] ?? null;
-        $term = filled($filters['search'] ?? null) ? '%'.addcslashes($filters['search'], '\\%_').'%' : null;
+        $term = filled($filters['search'] ?? null) ? $this->wordSearch->startingWith($filters['search']) : null;
+        $words = $this->wordSearch->words($filters['search'] ?? '');
         $held = fn () => StockBalance::query()
             ->where('stock_balances.is_virtual', false)
             ->where('stock_balances.quantity', '>', 0)
             ->when($warehouseId, fn ($query, int $id) => $query->where('stock_balances.warehouse_id', $id));
-        $matchingSkus = fn ($query) => $query->when($term, fn ($query, string $term) => $query->where(
-            fn ($query) => $query->whereLike('skus.code', $term)->orWhereIn('skus.product_id', Product::query()->whereLike('name', $term)->select('id')),
+        // One lookup per field, so each can use its index.
+        $matchingSkus = fn ($query) => $query->when($term, fn ($query, string $term) => $query->whereIn(
+            'skus.id',
+            Sku::query()->select('id')->whereLike('code', $term)
+                ->union($this->wordSearch->whereWordsStart(Sku::query()->select('id'), ['code'], $words))
+                ->union(Sku::query()->select('id')->whereIn('product_id', Product::query()->select('id')->whereLike('name', $term)))
+                ->union(Sku::query()->select('id')->whereIn('product_id', $this->wordSearch->whereWordsStart(Product::query()->select('id'), ['name'], $words))),
         ));
 
         if ($byBin) {

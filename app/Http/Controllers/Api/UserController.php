@@ -7,6 +7,7 @@ use App\Http\Requests\StoreUserRequest;
 use App\Http\Requests\UpdateUserRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Support\Search\WordSearch;
 use App\Support\Tenancy\CurrentCustomer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,7 +22,7 @@ class UserController extends Controller
     /**
      * List the customer's users, with search, filters, sorting and paging.
      */
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(Request $request, WordSearch $wordSearch): AnonymousResourceCollection
     {
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
@@ -35,9 +36,13 @@ class UserController extends Controller
         $users = User::query()
             ->where('customer_id', $this->currentCustomer->id())
             ->with('roles:id,code,name')
-            ->when($filters['search'] ?? null, function ($query, string $search) {
-                $term = '%'.addcslashes($search, '\\%_').'%';
-                $query->where(fn ($query) => $query->whereLike('name', $term)->orWhereLike('email', $term));
+            ->when($filters['search'] ?? null, function ($query, string $search) use ($wordSearch) {
+                // One lookup per field, so each can use its index.
+                $term = $wordSearch->startingWith($search);
+                $people = fn () => User::query()->select('id')->where('customer_id', $this->currentCustomer->id());
+                $query->whereIn('id', $people()->whereLike('name', $term)
+                    ->union($people()->whereLike('email', $term))
+                    ->union($wordSearch->whereWordsStart($people(), ['name'], $wordSearch->words($search))));
             })
             ->when($filters['role_id'] ?? null, fn ($query, int $roleId) => $query->whereHas('roles', fn ($query) => $query->whereKey($roleId)))
             ->when($filters['status'] ?? null, fn ($query, string $status) => $query->where('is_active', $status === 'active'))
