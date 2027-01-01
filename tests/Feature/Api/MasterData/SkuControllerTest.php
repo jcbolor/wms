@@ -59,3 +59,24 @@ it('refuses a unit of measure from another customer', function () {
         'units' => [['uom_id' => $foreignUnit->id, 'factor' => 1]],
     ])->assertUnprocessable()->assertJsonValidationErrors('base_uom_id');
 });
+
+it('offers active SKUs by the start of a code, product name or barcode, or of any word in the code or name', function () {
+    asCustomer($this->manager->customer, function () {
+        $helmet = Product::factory()->create(['name' => 'Sample cycling helmet']);
+        Sku::factory()->for($helmet)->create(['code' => 'SMP-HLM-01-BLK'])->units()->first()->update(['barcode' => '4800123456789']);
+        Sku::factory()->for($helmet)->create(['code' => 'SMP-HLM-01-RED', 'is_active' => false]);
+        Sku::factory()->for(Product::factory()->create(['name' => 'Sport sunglasses']))->create(['code' => 'SMP-EYE-01-BLK']);
+    });
+    asCustomer(Customer::factory()->create(), fn () => Sku::factory()->for(Product::factory()->create(['name' => 'Sample helmet']))->create(['code' => 'SMP-HLM-99']));
+    $found = fn (string $term) => $this->actingAs($this->manager)->getJson('/api/skus?search='.urlencode($term))->assertOk()->json('data.*.code');
+
+    expect($found('smp'))->toBe(['SMP-EYE-01-BLK', 'SMP-HLM-01-BLK'])
+        ->and($found('helmet'))->toBe(['SMP-HLM-01-BLK'])
+        ->and($found('hlm'))->toBe(['SMP-HLM-01-BLK'])
+        ->and($found('blk'))->toBe(['SMP-EYE-01-BLK', 'SMP-HLM-01-BLK'])
+        ->and($found('sport sun'))->toBe(['SMP-EYE-01-BLK'])
+        ->and($found('4800123456789'))->toBe(['SMP-HLM-01-BLK'])
+        ->and($found('elmet'))->toBe([])
+        ->and($found('23456789'))->toBe([])
+        ->and($found('%'))->toBe([]);
+});

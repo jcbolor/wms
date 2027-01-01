@@ -5,6 +5,9 @@ namespace App\Http\Controllers\Api\MasterData;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ProductResource;
 use App\Models\Product;
+use App\Models\Sku;
+use App\Models\SkuUnit;
+use App\Support\Search\WordSearch;
 use App\Support\Tenancy\CurrentCustomer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,9 +17,10 @@ use Illuminate\Validation\Rule;
 class ProductController extends Controller
 {
     /**
-     * Products with their SKUs; the search matches product and SKU codes, names and barcodes.
+     * Products with their SKUs. The search matches the start of a product or SKU code, name, brand
+     * or barcode, or the start of any word in a code, name or brand, as the top bar's search does.
      */
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(Request $request, WordSearch $wordSearch): AnonymousResourceCollection
     {
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
@@ -25,14 +29,19 @@ class ProductController extends Controller
 
         $products = Product::query()
             ->with(['skus.baseUnit', 'skus.units.unit', 'skus.product'])
-            ->when($filters['search'] ?? null, function ($query, string $search) {
-                $term = '%'.addcslashes($search, '\\%_').'%';
-                $query->where(fn ($query) => $query
-                    ->whereLike('code', $term)
-                    ->orWhereLike('name', $term)
-                    ->orWhereLike('brand', $term)
-                    ->orWhereHas('skus', fn ($query) => $query->whereLike('code', $term)
-                        ->orWhereHas('units', fn ($query) => $query->whereLike('barcode', $term))));
+            ->when($filters['search'] ?? null, function ($query, string $search) use ($wordSearch) {
+                // One lookup per field, so each can use its index.
+                $term = $wordSearch->startingWith($search);
+                $words = $wordSearch->words($search);
+                $query->whereIn('id', Product::query()->select('id')->whereLike('code', $term)
+                    ->union(Product::query()->select('id')->whereLike('name', $term))
+                    ->union($wordSearch->whereWordsStart(Product::query()->select('id'), ['name'], $words))
+                    ->union(Product::query()->select('id')->whereLike('brand', $term))
+                    ->union($wordSearch->whereWordsStart(Product::query()->select('id'), ['code'], $words))
+                    ->union($wordSearch->whereWordsStart(Product::query()->select('id'), ['brand'], $words))
+                    ->union(Sku::query()->select('product_id')->whereLike('code', $term))
+                    ->union($wordSearch->whereWordsStart(Sku::query()->select('product_id'), ['code'], $words))
+                    ->union(Sku::query()->select('product_id')->whereIn('id', SkuUnit::query()->select('sku_id')->whereLike('barcode', $term))));
             })
             ->orderBy('code')
             ->paginate($filters['per_page'] ?? 25)
