@@ -29,6 +29,9 @@ Run queues with `php artisan horizon`.
 
 Tests use in-memory SQLite, so they never touch a MariaDB schema.
 
+GitHub Actions (`.github/workflows/tests.yml`) runs the code style check, the tests and the screen
+build on every push. `./deploy.sh` only deploys a commit whose checks all passed.
+
 ## Multi-customer data
 
 Every table holding a customer's data starts with `$table->forCustomer()` in its migration,
@@ -124,6 +127,12 @@ the site back, then runs the ledger check.
 - It deploys the branch the folder is on. Nothing new on GitHub: it says so and changes nothing.
 - It refuses to run as root, with files changed on the server, or when the pull cannot be applied
   cleanly. In each case the site stays up.
+- It first asks GitHub for the GitHub Actions checks of the commit it is about to deploy, and stops
+  unless every one passed: a failed or cancelled check, checks still running, no checks yet, or
+  GitHub not answering all stop it. The site stays up. `./deploy.sh --no-checks` skips this (an
+  urgent fix, or GitHub is down).
+- The check needs no login while the repository is public. If it is made private, set `GITHUB_TOKEN`
+  for the site user to a token that can read the repository.
 - If a step fails after the maintenance page is on, the site **stays** in maintenance mode, because
   the code may be half updated. Fix the cause and run `./deploy.sh` again, or `php artisan up`.
 - The backup is `storage/app/backups/<date>/<database>-<time>.sql.gz`, kept 14 days.
