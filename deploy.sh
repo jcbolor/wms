@@ -8,7 +8,10 @@
 # and JS packages, build, migrations and permissions, caches, workers restarted, maintenance
 # mode off, then read-only checks. Nothing new on GitHub: stops without touching the site.
 #
+# Stops, with the site untouched, unless the GitHub Actions checks for the new commit all passed.
+#
 #     --no-backup   skip the backup (only when one was just taken)
+#     --no-checks   deploy without looking at the GitHub Actions result
 #
 # Stops on the first error. If it stopped after "Maintenance mode on", the site stays in
 # maintenance mode: fix the cause and run this again, or `php artisan up`.
@@ -18,9 +21,11 @@ set -euo pipefail
 SITE_DIR=${SITE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 BRANCH=${BRANCH:-}
 BACKUP=1
+CHECKS=1
 for arg in "$@"; do
     case "$arg" in
         --no-backup) BACKUP=0 ;;
+        --no-checks) CHECKS=0 ;;
         *) echo "Unknown option: $arg" >&2; exit 1 ;;
     esac
 done
@@ -53,8 +58,28 @@ fi
 if [ "$OLD" = "$NEW" ]; then
     echo "Up to date, but the site is in maintenance mode: finishing the last deploy."
     BACKUP=0
+    CHECKS=0
 fi
 git log --oneline "HEAD..origin/$BRANCH"
+
+if [ "$CHECKS" = 1 ]; then
+    step "Checking the GitHub Actions result for $NEW"
+    # Checked before maintenance mode, so a failed or unfinished run leaves the site up.
+    REPO=$(git remote get-url origin | sed -E 's#^(git@|ssh://git@|https://)([^@/]*@)?github\.com[:/]##; s#\.git$##')
+    CHECK_RUNS=$(curl -fsS --max-time 30 -H "Accept: application/vnd.github+json" \
+        ${GITHUB_TOKEN:+-H "Authorization: Bearer $GITHUB_TOKEN"} \
+        "https://api.github.com/repos/$REPO/commits/$(git rev-parse "origin/$BRANCH")/check-runs?per_page=100") \
+        || die "could not read the checks of $REPO from GitHub. Try again, or run with --no-checks."
+    # One line per check: its name and how it ended ("running" while it has not finished).
+    RESULTS=$(php -r '
+        foreach (json_decode(stream_get_contents(STDIN), true)["check_runs"] ?? [] as $run) {
+            echo $run["name"], ": ", $run["status"] === "completed" ? $run["conclusion"] : "running", PHP_EOL;
+        }' <<<"$CHECK_RUNS")
+    [ -n "$RESULTS" ] || die "GitHub has no checks for $NEW yet. Wait for the run to start, or run with --no-checks."
+    echo "$RESULTS"
+    ! grep -q ': running$' <<<"$RESULTS" || die "the checks for $NEW are still running. Wait for them, then run this again."
+    ! grep -qvE ': (success|skipped|neutral)$' <<<"$RESULTS" || die "the checks for $NEW did not pass. Nothing was changed. Fix them, or run with --no-checks."
+fi
 
 if [ "$BACKUP" = 1 ]; then
     step "Backing up the database"
